@@ -1,0 +1,195 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-geist-sans);
+  --font-mono: var(--font-geist-mono);
+
+  --color-ink: #211f1b;
+  --color-ink-soft: #3a372f;
+  --color-muted: #76726a;
+  --color-faint: #9b978e;
+  --color-line: #e6e3db;
+  --color-line-strong: #d6d2c8;
+  --color-canvas: #f5f3ee;
+  --color-surface: #ffffff;
+  --color-surface-mute: #efede8;
+
+  /* muted pastel accents (semantic) */
+  --color-acc-blue-bg: #e1f3fe;
+  --color-acc-blue-fg: #1f6c9f;
+  --color-acc-yellow-bg: #fbf3db;
+  --color-acc-yellow-fg: #956400;
+  --color-acc-red-bg: #f9e3e4;
+  --color-acc-red-fg: #9f2f2d;
+  --color-acc-orange-bg: #f3e2d6;
+  --color-acc-orange-fg: #9a5411;
+  --color-acc-green-bg: #edf3ec;
+  --color-acc-green-fg: #346538;
+}
+
+:root {
+  --background: #f5f3ee;
+  --foreground: #211f1b;
+  /* Next 版由 next/font 注入;Vite 下用系统等宽/无衬线字体兜底。 */
+  --font-geist-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #171614;
+    --foreground: #eceae4;
+  }
+}
+
+body {
+  background: var(--background);
+  color: var(--foreground);
+  font-family: var(--font-geist-sans), ui-sans-serif, system-ui, sans-serif;
+}
+
+/* indeterminate progress bar */
+@keyframes dirdiff-indeterminate {
+  0% {
+    transform: translateX(-100%);
+  }
+  100% {
+    transform: translateX(250%);
+  }
+}
+.dirdiff-bar-indeterminate {
+  animation: dirdiff-indeterminate 1.4s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+}
+
+/* rows in very long result lists render only when visible */
+.dirdiff-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 40px;
+}
+
+/* diff word-level marks */
+.dirdiff-ins {
+  background: #d8ecdb;
+}
+.dirdiff-del {
+  background: #f6d7d9;
+}
+@media (prefers-color-scheme: dark) {
+  .dirdiff-ins {
+    background: #24472a;
+  }
+  .dirdiff-del {
+    background: #552d2f;
+  }
+}
+
+/* syntax highlight tokens (highlight.js emits .hljs-*) */
+.hljs-comment,
+.hljs-quote,
+.hljs-doctag,
+.hljs-meta {
+  color: #8b8b94;
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-selector-tag,
+.hljs-selector-id,
+.hljs-selector-class,
+.hljs-built_in,
+.hljs-type,
+.hljs-literal,
+.hljs-symbol,
+.hljs-deletion {
+  color: #2762c7;
+}
+.hljs-string,
+.hljs-attr,
+.hljs-attribute,
+.hljs-template-tag,
+.hljs-template-variable,
+.hljs-selector-attr,
+.hljs-selector-pseudo,
+.hljs-regexp,
+.hljs-link,
+.hljs-addition,
+.hljs-title.function_,
+.hljs-function .hljs-title {
+  color: #b3450f;
+}
+.hljs-number,
+.hljs-variable,
+.hljs-variable.constant_,
+.hljs-params,
+.hljs-property,
+.hljs-tag {
+  color: #1e7d42;
+}
+.hljs-title,
+.hljs-title.class_,
+.hljs-section,
+.hljs-name {
+  color: #7a3ed1;
+}
+.hljs-operator,
+.hljs-punctuation {
+  color: #6b6b74;
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 600;
+}
+@media (prefers-color-scheme: dark) {
+  .hljs-comment,
+  .hljs-quote,
+  .hljs-doctag,
+  .hljs-meta {
+    color: #9b9ba4;
+  }
+  .hljs-keyword,
+  .hljs-selector-tag,
+  .hljs-selector-id,
+  .hljs-selector-class,
+  .hljs-built_in,
+  .hljs-type,
+  .hljs-literal,
+  .hljs-symbol,
+  .hljs-deletion {
+    color: #92b8f2;
+  }
+  .hljs-string,
+  .hljs-attr,
+  .hljs-attribute,
+  .hljs-template-tag,
+  .hljs-template-variable,
+  .hljs-selector-attr,
+  .hljs-selector-pseudo,
+  .hljs-regexp,
+  .hljs-link,
+  .hljs-addition,
+  .hljs-title.function_,
+  .hljs-function .hljs-title {
+    color: #f0a875;
+  }
+  .hljs-number,
+  .hljs-variable,
+  .hljs-variable.constant_,
+  .hljs-params,
+  .hljs-property,
+  .hljs-tag {
+    color: #7fd4a0;
+  }
+  .hljs-title,
+  .hljs-title.class_,
+  .hljs-section,
+  .hljs-name {
+    color: #c9a3f2;
+  }
+  .hljs-operator,
+  .hljs-punctuation {
+    color: #9a9aa3;
+  }
+}
