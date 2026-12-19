@@ -85,111 +85,25 @@ body {
   }
 }
 
-/* syntax highlight tokens (highlight.js emits .hljs-*) */
-.hljs-comment,
-.hljs-quote,
-.hljs-doctag,
-.hljs-meta {
-  color: #8b8b94;
-  font-style: italic;
+/* —— 移动端安全区(iPhone 刘海 / 底部指示条,配合 viewport-fit=cover) —— */
+.safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
 }
-.hljs-keyword,
-.hljs-selector-tag,
-.hljs-selector-id,
-.hljs-selector-class,
-.hljs-built_in,
-.hljs-type,
-.hljs-literal,
-.hljs-symbol,
-.hljs-deletion {
-  color: #2762c7;
+.safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
 }
-.hljs-string,
-.hljs-attr,
-.hljs-attribute,
-.hljs-template-tag,
-.hljs-template-variable,
-.hljs-selector-attr,
-.hljs-selector-pseudo,
-.hljs-regexp,
-.hljs-link,
-.hljs-addition,
-.hljs-title.function_,
-.hljs-function .hljs-title {
-  color: #b3450f;
+.safe-left {
+  padding-left: env(safe-area-inset-left, 0px);
 }
-.hljs-number,
-.hljs-variable,
-.hljs-variable.constant_,
-.hljs-params,
-.hljs-property,
-.hljs-tag {
-  color: #1e7d42;
+/* 移动顶栏本身留 0.5rem 内边距,再叠加安全区 */
+.safe-top-bar {
+  padding-top: calc(0.5rem + env(safe-area-inset-top, 0px));
 }
-.hljs-title,
-.hljs-title.class_,
-.hljs-section,
-.hljs-name {
-  color: #7a3ed1;
-}
-.hljs-operator,
-.hljs-punctuation {
-  color: #6b6b74;
-}
-.hljs-emphasis {
-  font-style: italic;
-}
-.hljs-strong {
-  font-weight: 600;
-}
-@media (prefers-color-scheme: dark) {
-  .hljs-comment,
-  .hljs-quote,
-  .hljs-doctag,
-  .hljs-meta {
-    color: #9b9ba4;
-  }
-  .hljs-keyword,
-  .hljs-selector-tag,
-  .hljs-selector-id,
-  .hljs-selector-class,
-  .hljs-built_in,
-  .hljs-type,
-  .hljs-literal,
-  .hljs-symbol,
-  .hljs-deletion {
-    color: #92b8f2;
-  }
-  .hljs-string,
-  .hljs-attr,
-  .hljs-attribute,
-  .hljs-template-tag,
-  .hljs-template-variable,
-  .hljs-selector-attr,
-  .hljs-selector-pseudo,
-  .hljs-regexp,
-  .hljs-link,
-  .hljs-addition,
-  .hljs-title.function_,
-  .hljs-function .hljs-title {
-    color: #f0a875;
-  }
-  .hljs-number,
-  .hljs-variable,
-  .hljs-variable.constant_,
-  .hljs-params,
-  .hljs-property,
-  .hljs-tag {
-    color: #7fd4a0;
-  }
-  .hljs-title,
-  .hljs-title.class_,
-  .hljs-section,
-  .hljs-name {
-    color: #c9a3f2;
-  }
-  .hljs-operator,
-  .hljs-punctuation {
-    color: #9a9aa3;
-  }
+
+/* 独立 PWA:禁止页面级回弹,滚动交给内部容器 */
+html,
+body,
+#root {
+  height: 100%;
+  overscroll-behavior: none;
 }

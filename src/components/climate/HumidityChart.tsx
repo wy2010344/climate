@@ -7,8 +7,8 @@
  */
 "use client";
 
-import { useState, type MouseEvent } from "react";
 import { HUM_COMFORT_BAND, type MonthlyEnv } from "@/lib/climate/env";
+import { useChartHover } from "./useChartHover";
 
 // W / PAD 与 TempBandChart 保持一致,两张图的月份位置才能逐格对齐。
 const W = 760;
@@ -34,7 +34,7 @@ export function HumidityChart({
   /** 其他城市的逐月湿度参考线(同样已按显示顺序重排),与气温带共用同一个开关。 */
   reference?: MonthlyEnv[][];
 }) {
-  const [hover, setHover] = useState<number | null>(null);
+  const { hover, handlers } = useChartHover({ width: W, padL: PAD.l, padR: PAD.r });
   const [lo, hi] = domain;
   const span = hi - lo || 1;
 
@@ -49,17 +49,6 @@ export function HumidityChart({
     rows.map((e, i) => `${xOf(i).toFixed(1)},${yOf(e.hum).toFixed(1)}`).join(" ");
   const linePath = toPath(env);
   const areaPath = `${xOf(0).toFixed(1)},${baseline.toFixed(1)} ${linePath} ${xOf(11).toFixed(1)},${baseline.toFixed(1)}`;
-
-  const handleMove = (e: MouseEvent<SVGSVGElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    if (box.width === 0) return;
-    const x = ((e.clientX - box.left) / box.width) * W;
-    if (x < PAD.l || x > W - PAD.r) {
-      setHover(null);
-      return;
-    }
-    setHover(Math.min(11, Math.max(0, Math.floor((x - PAD.l) / SLOT))));
-  };
 
   const hovered = hover === null ? null : env[hover];
 
@@ -91,15 +80,14 @@ export function HumidityChart({
           )}
         </div>
         <span className="font-mono text-[11px] text-muted">
-          {hovered ? `${hovered.m}月 · 湿度 ${hovered.hum.toFixed(0)}%` : "悬停查看逐月数值"}
+          {hovered ? `${hovered.m}月 · 湿度 ${hovered.hum.toFixed(0)}%` : "悬停或点按查看逐月数值"}
         </span>
       </div>
 
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full rounded-lg border border-line bg-surface"
-        onMouseMove={handleMove}
-        onMouseLeave={() => setHover(null)}
+        className="w-full touch-pan-y select-none rounded-lg border border-line bg-surface"
+        {...handlers}
       >
         {/* 湿度舒适带 */}
         <rect

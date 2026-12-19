@@ -67,7 +67,7 @@ export function ScaleView({ selected, onSelect }: { selected: CityId; onSelect: 
   const biggest = rows[0];
 
   return (
-    <div className="mx-auto max-w-3xl px-5 py-6 sm:px-8">
+    <div className="safe-bottom mx-auto max-w-3xl px-5 py-6 sm:px-8">
       <header className="mb-4">
         <h2 className="text-xl font-semibold tracking-tight text-ink">城市规模</h2>
         <p className="mt-1.5 text-[13px] leading-relaxed text-faint">

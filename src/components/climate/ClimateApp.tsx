@@ -1,7 +1,7 @@
 /**
  * 旅居气候对比主界面。
  * 四种视图:
- *   ① 地图图册 —— 默认视图。把「宜居度」画成云南全境的连续等值面,鼠标移到任意位置即可读数;
+ *   ① 地图图册 —— 默认视图。把「宜居度」画成六省连续等值面,悬停或点按任意位置即可读数(可固定);
  *   ② 单城气候带 —— 选一座城市,看 12 个月最低温→最高温的色带与月均温折线,以及 x 轴对齐的逐月相对湿度;
  *   ③ 多城折线对比 —— 勾选任意多座城市(可一个都不选),同屏叠折线,指标可切换最高 / 平均 / 最低温与相对湿度;
  *   ④ 推荐排行 —— 按偏好维度给全部城市排序,看选中城市的逐月舒适度日历。
@@ -9,10 +9,12 @@
  * 切换指标时互不挤压。气温是 30 年口径、湿度是近 3 年口径,界面各处均单独标注、不可混算。
  * 侧栏「起始月」是全局设置:所有折线图(含列表迷你折线)共享同一条跨年连续的月份顺序,
  * 并记在 localStorage;表格与舒适度日历仍按自然月 1–12 排列,不受影响。
+ * 关键状态同步到 URL hash(见 lib/climate/urlState.ts),刷新 / 分享 / 收藏可直达同一视图。
+ * 城市列表可搜索、按省份筛选、按宜居 / 避暑 / 避寒 / 海拔排序;顶栏与侧栏均适配移动端安全区。
  */
 "use client";
 
-import { Fragment, useMemo, useState, useSyncExternalStore } from "react";
+import { Fragment, useEffect, useMemo, useState } from "react";
 import { dynamic } from "@/lib/dynamic";
 import { Check, List } from "@phosphor-icons/react/dist/ssr";
 import { CLIMATES, climateOf } from "@/lib/climate/cities";
@@ -21,7 +23,8 @@ import { computeStats } from "@/lib/climate/stats";
 import { MONTHLY_ENV, ENV_PERIOD, HUM_COMFORT_BAND } from "@/lib/climate/env";
 import { MONTHLY_PM25, PM25_PERIOD } from "@/lib/climate/air";
 import { monthSequence, reorderByMonth } from "@/lib/climate/month";
-import { DEFAULT_WEIGHTS, scoreOf, type ComfortWeights, type DimKey } from "@/lib/climate/score";
+import { DEFAULT_WEIGHTS, scoreAll, scoreOf, type ComfortWeights, type DimKey } from "@/lib/climate/score";
+import { parseUrlState, serializeUrlState, type CompareMetric, type ViewMode } from "@/lib/climate/urlState";
 import type { CityId, MonthlyTemp } from "@/lib/climate/types";
 import { Toggle, cn } from "@/components/ui";
 import { TempBandChart } from "./TempBandChart";
@@ -29,19 +32,14 @@ import { HumidityChart } from "./HumidityChart";
 import { ComfortCalendar } from "./ComfortCalendar";
 import { RankView } from "./RankView";
 import { ScaleView } from "./ScaleView";
+import { MethodDialog } from "./MethodDialog";
 import { CompareChart, LINE_COLORS, type CompareSeries, type Metric } from "./CompareChart";
-import type { MapPoint } from "./MapIndex";
+import type { MapPoint } from "./atlasShared";
 
 /** 图册数据量较大(每省等值线分别预生成),按需加载,不拖慢首屏。 */
 const Atlas = dynamic(() => import("./Atlas").then((m) => m.Atlas), {
   ssr: false,
   loading: () => <div className="flex h-full items-center justify-center text-[12px] text-faint">图册加载中…</div>,
-});
-
-/** 地图视图按需加载:Leaflet 依赖 window,不参与预渲染。 */
-const MapIndex = dynamic(() => import("./MapIndex").then((m) => m.MapIndex), {
-  ssr: false,
-  loading: () => <div className="flex h-full items-center justify-center text-[12px] text-faint">地图加载中…</div>,
 });
 
 /** 从全部城市数据推出统一的 y 轴范围(向外取整到 5 的倍数)。 */
@@ -61,25 +59,22 @@ const HUM_DOMAIN: [number, number] = (() => {
 })();
 
 /**
- * 折线图起始月:把 localStorage 当外部 store 读,服务端首帧固定为 1 月,
- * 挂载后由 React 自动切到客户端值,既不闪烁也不需要在 effect 里 setState。
+ * 折线图起始月:优先取 URL hash 里的 start,否则回落到 localStorage 记住的上次选择。
+ * 独立站点没有 SSR,首帧即可直接读 window,不存在 hydration 不一致。
  */
 const START_MONTH_KEY = "climate-start-month";
-const startMonthListeners = new Set<() => void>();
-function subscribeStartMonth(cb: () => void) {
-  startMonthListeners.add(cb);
-  return () => startMonthListeners.delete(cb);
-}
-function readStartMonth(): number {
-  const saved = Number(window.localStorage.getItem(START_MONTH_KEY));
-  return Number.isInteger(saved) && saved >= 1 && saved <= 12 ? saved : 1;
-}
-function setStartMonth(m: number) {
-  window.localStorage.setItem(START_MONTH_KEY, String(m));
-  startMonthListeners.forEach((cb) => cb());
+function readStoredStartMonth(): number | null {
+  try {
+    const saved = Number(window.localStorage.getItem(START_MONTH_KEY));
+    return Number.isInteger(saved) && saved >= 1 && saved <= 12 ? saved : null;
+  } catch {
+    return null;
+  }
 }
 
-type ViewMode = "band" | "compare" | "map" | "rank" | "scale";
+const CITY_IDS: ReadonlySet<string> = new Set(CLIMATES.map((c) => c.id));
+
+type SortKey = "default" | "overall" | "summer" | "winter" | "elev";
 
 /** 城市行里的小型月均温折线,使用同一个 y 轴范围,便于列表内快速比较。 */
 function Spark({ months, domain }: { months: MonthlyTemp[]; domain: [number, number] }) {
@@ -172,20 +167,63 @@ function EnvTable({ id }: { id: CityId }) {
 }
 
 export function ClimateApp() {
-  const [view, setView] = useState<ViewMode>("map");
-  const [mapMode, setMapMode] = useState<"atlas" | "online">("atlas");
-  const [selected, setSelected] = useState<CityId>("kunming");
-  const [picked, setPicked] = useState<CityId[]>(["kunming", "chongqing", "shenzhen"]);
-  const [metric, setMetric] = useState<Metric>("mean");
+  /** 首帧从 URL hash 恢复可分享的状态(选中城市、视图、已勾选城市、指标、起始月)。 */
+  const [initial] = useState(() => parseUrlState(CITY_IDS, window.location.hash));
+  const [view, setView] = useState<ViewMode>(initial.view);
+  const [selected, setSelected] = useState<CityId>(initial.selected);
+  const [picked, setPicked] = useState<CityId[]>(initial.picked);
+  const [metric, setMetric] = useState<CompareMetric>(initial.metric);
   const [showRef, setShowRef] = useState(true);
   /** 偏好维度:地图的「宜居」图层与推荐榜单共用,两边永远说同一件事。 */
-  const [dim, setDim] = useState<DimKey>("overall");
+  const [dim, setDim] = useState<DimKey>(initial.dim);
   /** 自定义权重:推荐、单城、舒适度日历三处共用;图册栅格是预生成的,仍按默认权重。 */
   const [weights, setWeights] = useState<ComfortWeights>(DEFAULT_WEIGHTS);
   /** 窄屏下城市列表收进抽屉,点击城市后自动关闭。 */
   const [drawerOpen, setDrawerOpen] = useState(false);
   /** 折线图 x 轴的起始月:全局共享,所有折线图与迷你折线同步,并记住上次选择。 */
-  const startMonth = useSyncExternalStore(subscribeStartMonth, readStartMonth, () => 1);
+  const [startMonth, setStartMonthState] = useState<number>(
+    () => initial.startMonth ?? readStoredStartMonth() ?? 1,
+  );
+  /** 城市列表的临时筛选:搜索、省份、排序(不写进 URL,避免链接变长)。 */
+  const [query, setQuery] = useState("");
+  const [region, setRegion] = useState("全部");
+  const [sortBy, setSortBy] = useState<SortKey>("default");
+  const [methodOpen, setMethodOpen] = useState(false);
+
+  const setStartMonth = (m: number) => {
+    setStartMonthState(m);
+    try {
+      window.localStorage.setItem(START_MONTH_KEY, String(m));
+    } catch {
+      /* 隐私模式下 localStorage 可能不可写,忽略即可 */
+    }
+  };
+
+  /** 状态变化时用 replaceState 同步 hash(不产生历史记录刷屏),分享 / 收藏即得当前视图。 */
+  useEffect(() => {
+    const hash = serializeUrlState({ view, selected, picked, metric, dim, startMonth });
+    const url = `${window.location.pathname}${window.location.search}${hash}`;
+    window.history.replaceState(null, "", url);
+  }, [view, selected, picked, metric, dim, startMonth]);
+
+  const scoreMap = useMemo(() => new Map(scoreAll().map((s) => [s.id, s])), []);
+  const regions = useMemo(() => Array.from(new Set(CLIMATES.map((c) => c.region))), []);
+  /** 抽屉列表:搜索 + 省份筛选 + 排序后的结果。 */
+  const cityList = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    const list = CLIMATES.filter(
+      (c) =>
+        (region === "全部" || c.region === region) &&
+        (!q || c.name.toLowerCase().includes(q) || c.region.toLowerCase().includes(q) || c.id.includes(q)),
+    );
+    if (sortBy === "default") return list;
+    return [...list].sort((a, b) => {
+      if (sortBy === "elev") return b.elevation - a.elevation;
+      const sa = scoreMap.get(a.id)?.[sortBy] ?? -Infinity;
+      const sb = scoreMap.get(b.id)?.[sortBy] ?? -Infinity;
+      return sb - sa;
+    });
+  }, [query, region, sortBy, scoreMap]);
 
   /** 图表显示顺序的月份数字;数据与统计始终用自然月原始顺序。 */
   const monthOrder = useMemo(() => monthSequence(startMonth), [startMonth]);
@@ -266,8 +304,8 @@ export function ClimateApp() {
 
   return (
     <div className="flex h-dvh min-h-0 flex-col overflow-hidden bg-canvas md:flex-row">
-      {/* 移动端顶栏:视图切换 + 城市抽屉入口 */}
-      <div className="flex shrink-0 items-center gap-2 border-b border-line bg-surface px-3 py-2 md:hidden">
+      {/* 移动端顶栏:视图切换 + 城市抽屉入口(避开刘海 / 状态栏) */}
+      <div className="safe-top-bar safe-left flex shrink-0 items-center gap-2 border-b border-line bg-surface px-3 pb-2 md:hidden">
         <button
           type="button"
           aria-label="选择城市"
@@ -294,13 +332,26 @@ export function ClimateApp() {
       {/* 宽屏左侧:视图切换 + 城市列表;窄屏作为抽屉 */}
       <aside
         className={cn(
-          "fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-line bg-surface transition-transform duration-200",
-          "md:static md:z-auto md:w-56 md:translate-x-0",
+          "safe-top safe-bottom safe-left fixed inset-y-0 left-0 z-40 flex w-64 shrink-0 flex-col border-r border-line bg-surface transition-transform duration-200",
+          "md:static md:z-auto md:w-60 md:translate-x-0",
           drawerOpen ? "translate-x-0 shadow-xl" : "-translate-x-full",
         )}
       >
         <div className="border-b border-line px-4 py-3">
-          <h1 className="text-[13px] font-semibold text-ink">旅居气候对比</h1>
+          <div className="flex items-start justify-between gap-2">
+            <h1 className="pt-0.5 text-[13px] font-semibold text-ink">旅居气候对比</h1>
+            <button
+              type="button"
+              onClick={() => {
+                setMethodOpen(true);
+                setDrawerOpen(false);
+              }}
+              className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[10px] text-muted transition-colors hover:bg-surface-mute hover:text-ink"
+              title="数据来源、口径与复现方式"
+            >
+              数据与方法
+            </button>
+          </div>
           <p className="mt-0.5 text-[11px] text-faint">{CLIMATES.length} 城 · 1995–2024 共 30 年逐月均值</p>
           <div className="mt-2">
             <Segmented<ViewMode>
@@ -309,7 +360,7 @@ export function ClimateApp() {
               options={[
                 { v: "band", label: "单城" },
                 { v: "compare", label: "折线" },
-                { v: "map", label: "地图" },
+                { v: "map", label: "图册" },
                 { v: "rank", label: "推荐" },
                 { v: "scale", label: "规模" },
               ]}
@@ -334,51 +385,117 @@ export function ClimateApp() {
             </select>
           </div>
         </div>
-        <nav className="flex-1 overflow-y-auto p-2">
-          {CLIMATES.map((c) => {
-            const active = view === "compare" ? picked.includes(c.id) : c.id === selected;
-            const ci = colorIndexOf(c.id);
-            return (
+
+        {/* 城市搜索 / 省份筛选 / 排序 */}
+        <div className="space-y-1.5 border-b border-line px-3 py-2">
+          <input
+            type="search"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder="搜索城市或省份"
+            aria-label="搜索城市或省份"
+            className="w-full rounded-md border border-line bg-surface px-2 py-1 text-[12px] text-ink outline-none placeholder:text-faint focus:border-line-strong"
+          />
+          <div className="flex gap-1 overflow-x-auto pb-0.5">
+            {["全部", ...regions].map((r) => (
               <button
-                key={c.id}
-                onClick={() => {
-                  if (view === "compare") togglePick(c.id);
-                  else {
-                    setSelected(c.id);
-                    setDrawerOpen(false);
-                  }
-                }}
+                key={r}
+                type="button"
+                onClick={() => setRegion(r)}
                 className={cn(
-                  "mb-1 flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors",
-                  active ? "border-line-strong bg-canvas" : "border-transparent hover:bg-surface-mute",
+                  "shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] transition-colors",
+                  region === r
+                    ? "border-transparent bg-ink text-white"
+                    : "border-line text-muted hover:text-ink",
                 )}
               >
-                {view === "compare" && (
-                  <span
-                    className={cn(
-                      "flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border",
-                      active ? "border-transparent bg-ink text-white" : "border-line-strong",
-                    )}
-                  >
-                    {active && <Check size={10} weight="bold" />}
-                  </span>
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="text-[13px] font-medium text-ink">{c.name}</span>
-                    <span className="text-[10px] text-faint">{c.region}</span>
-                  </div>
-                  <div className="font-mono text-[10px] text-faint">海拔 {c.elevation} m</div>
-                </div>
-                <span
-                  className={cn("shrink-0", view === "band" && active ? "text-acc-orange-fg" : "text-faint")}
-                  style={view === "compare" && ci >= 0 ? { color: LINE_COLORS[ci % LINE_COLORS.length] } : undefined}
-                >
-                  <Spark months={reorderByMonth(c.months, startMonth)} domain={DOMAIN} />
-                </span>
+                {r}
               </button>
-            );
-          })}
+            ))}
+          </div>
+          <div className="flex items-center gap-1.5">
+            <label htmlFor="climate-sort" className="shrink-0 text-[10.5px] text-faint">
+              排序
+            </label>
+            <select
+              id="climate-sort"
+              value={sortBy}
+              onChange={(e) => setSortBy(e.target.value as SortKey)}
+              className="min-w-0 rounded-md border border-line bg-surface px-1.5 py-0.5 text-[11px] text-ink outline-none focus:border-line-strong"
+            >
+              <option value="default">默认</option>
+              <option value="overall">综合宜居</option>
+              <option value="summer">避暑</option>
+              <option value="winter">避寒</option>
+              <option value="elev">海拔 高→低</option>
+            </select>
+            <span className="ml-auto font-mono text-[10px] text-faint" title="当前筛选出的城市数">
+              {cityList.length}/{CLIMATES.length}
+            </span>
+          </div>
+        </div>
+
+        <nav className="flex-1 overflow-y-auto p-2">
+          {cityList.length === 0 ? (
+            <div className="px-2 py-6 text-center text-[11.5px] leading-relaxed text-faint">
+              没有匹配「{query.trim() || region}」的城市
+              <button
+                type="button"
+                onClick={() => {
+                  setQuery("");
+                  setRegion("全部");
+                }}
+                className="mx-auto mt-2 block rounded-md border border-line px-2.5 py-1 text-[11px] text-ink hover:bg-surface-mute"
+              >
+                清空筛选
+              </button>
+            </div>
+          ) : (
+            cityList.map((c) => {
+              const active = view === "compare" ? picked.includes(c.id) : c.id === selected;
+              const ci = colorIndexOf(c.id);
+              return (
+                <button
+                  key={c.id}
+                  onClick={() => {
+                    if (view === "compare") togglePick(c.id);
+                    else {
+                      setSelected(c.id);
+                      setDrawerOpen(false);
+                    }
+                  }}
+                  className={cn(
+                    "mb-1 flex w-full items-center gap-2 rounded-lg border px-2.5 py-2 text-left transition-colors",
+                    active ? "border-line-strong bg-canvas" : "border-transparent hover:bg-surface-mute",
+                  )}
+                >
+                  {view === "compare" && (
+                    <span
+                      className={cn(
+                        "flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border",
+                        active ? "border-transparent bg-ink text-white" : "border-line-strong",
+                      )}
+                    >
+                      {active && <Check size={10} weight="bold" />}
+                    </span>
+                  )}
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-baseline gap-1.5">
+                      <span className="text-[13px] font-medium text-ink">{c.name}</span>
+                      <span className="text-[10px] text-faint">{c.region}</span>
+                    </div>
+                    <div className="font-mono text-[10px] text-faint">海拔 {c.elevation} m</div>
+                  </div>
+                  <span
+                    className={cn("shrink-0", view === "band" && active ? "text-acc-orange-fg" : "text-faint")}
+                    style={view === "compare" && ci >= 0 ? { color: LINE_COLORS[ci % LINE_COLORS.length] } : undefined}
+                  >
+                    <Spark months={reorderByMonth(c.months, startMonth)} domain={DOMAIN} />
+                  </span>
+                </button>
+              );
+            })
+          )}
         </nav>
       </aside>
 
@@ -405,33 +522,20 @@ export function ClimateApp() {
           />
         ) : view === "map" ? (
           <div className="flex h-full min-h-0 flex-col">
-            <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-line bg-surface px-3 py-1.5">
-              <Segmented<"atlas" | "online">
-                value={mapMode}
-                onChange={setMapMode}
-                options={[
-                  { v: "atlas", label: "图册" },
-                  { v: "online", label: "在线地图" },
-                ]}
-              />
-              <span className="text-[10.5px] text-faint">
-                {mapMode === "atlas"
-                  ? "「宜居」层是连续的面:等值线之间是色带,鼠标移到任意位置可读出该点的分数与气温;再切气温 / 降水 / 湿度 / 人口 / 地震看成因"
-                  : "可缩放拖动的在线底图,叠加行政边界与等高线"}
+            <div className="flex shrink-0 flex-wrap items-center gap-x-2 gap-y-1 border-b border-line bg-surface px-3 py-1.5">
+              <span className="shrink-0 text-[12px] font-medium text-ink">气候图册</span>
+              <span className="text-[10.5px] leading-relaxed text-faint">
+                「宜居」层是连续的面:等值线之间是色带,悬停或点按任意位置可读分数与气温,点按固定;滚轮或双指可放大、放大后拖动平移;再切气温 / 降水 / 湿度 / 人口 / 地震看成因
               </span>
             </div>
             <div className="relative min-h-0 flex-1">
-              {mapMode === "atlas" ? (
-                <Atlas points={points} selectedId={selected} onSelect={setSelected} dim={dim} onDim={setDim} />
-              ) : (
-                <MapIndex points={points} selectedId={selected} onSelect={setSelected} />
-              )}
+              <Atlas points={points} selectedId={selected} onSelect={setSelected} dim={dim} onDim={setDim} />
             </div>
           </div>
         ) : view === "scale" ? (
           <ScaleView selected={selected} onSelect={setSelected} />
         ) : (
-        <div className="mx-auto max-w-3xl px-5 py-6 sm:px-8">
+        <div className="safe-bottom mx-auto max-w-3xl px-5 py-6 sm:px-8">
           {view === "band" ? (
             <>
               <header className="mb-5">
@@ -561,6 +665,8 @@ export function ClimateApp() {
         </div>
         )}
       </main>
+
+      <MethodDialog open={methodOpen} onClose={() => setMethodOpen(false)} />
     </div>
   );
 }

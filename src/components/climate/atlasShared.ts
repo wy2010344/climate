@@ -3,6 +3,20 @@
  */
 import type { AtlasModule } from "@/lib/climate/atlas";
 import type { DimKey } from "@/lib/climate/score";
+import type { CityId } from "@/lib/climate/types";
+
+/** 图册上的一枚城市点位(与折线配色一致)。 */
+export interface MapPoint {
+  id: CityId;
+  name: string;
+  region: string;
+  lat: number;
+  lon: number;
+  elevation: number;
+  janMean: number;
+  julMean: number;
+  color: string;
+}
 
 /* ─────────────────────────── 配色 ─────────────────────────── */
 
@@ -127,6 +141,16 @@ export const DIM_FIELD: Partial<Record<DimKey, string>> = {
 
 /** 等高线每 2000 m 加粗一档。 */
 export const isMajor = (v: number) => v % 2000 === 0;
+
+/**
+ * 缩放后的比例尺:返回仍能塞进图例宽度的整公里数与其像素长度。
+ * baseW 是 1× 时 100 km 的宽度,放大 k 倍后同样距离在屏幕上变宽 k 倍,所以改成更短的标尺。
+ */
+export function scaleBarOf(baseW: number, k: number, maxW = 150) {
+  const steps = [100, 50, 20, 10, 5, 2, 1];
+  const km = steps.find((s) => (baseW * k * s) / 100 <= maxW) ?? 1;
+  return { km, width: Math.max(1, (baseW * k * km) / 100) };
+}
 
 export interface ProbeRead {
   cx: number;

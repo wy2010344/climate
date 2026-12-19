@@ -5,8 +5,8 @@
  */
 "use client";
 
-import { useState, type MouseEvent } from "react";
 import type { MonthlyTemp } from "@/lib/climate/types";
+import { useChartHover } from "./useChartHover";
 
 const W = 760;
 const H = 360;
@@ -66,7 +66,7 @@ export function TempBandChart({
   /** 其他城市的月均温参考折线(同样已按显示顺序重排)。 */
   reference?: MonthlyTemp[][];
 }) {
-  const [hover, setHover] = useState<number | null>(null);
+  const { hover, handlers } = useChartHover({ width: W, padL: PAD.l, padR: PAD.r });
   const [lo, hi] = domain;
   const span = hi - lo || 1;
 
@@ -81,18 +81,6 @@ export function TempBandChart({
 
   const meanPath = toPath(months);
   const hovered = hover === null ? null : months[hover];
-
-  /** 由鼠标横坐标换算到最近的月份索引,用于悬停高亮与读数。 */
-  const handleMove = (e: MouseEvent<SVGSVGElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    if (box.width === 0) return;
-    const x = ((e.clientX - box.left) / box.width) * W;
-    if (x < PAD.l || x > W - PAD.r) {
-      setHover(null);
-      return;
-    }
-    setHover(Math.min(11, Math.max(0, Math.floor((x - PAD.l) / SLOT))));
-  };
 
   return (
     <div className="w-full">
@@ -117,15 +105,14 @@ export function TempBandChart({
         <span className="font-mono text-[11px] text-muted">
           {hovered
             ? `${hovered.m}月 · 高 ${hovered.max.toFixed(1)}° 低 ${hovered.min.toFixed(1)}° 均 ${hovered.mean.toFixed(1)}°`
-            : "悬停查看逐月数值"}
+            : "悬停或点按查看逐月数值"}
         </span>
       </div>
 
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full rounded-lg border border-line bg-surface"
-        onMouseMove={handleMove}
-        onMouseLeave={() => setHover(null)}
+        className="w-full touch-pan-y select-none rounded-lg border border-line bg-surface"
+        {...handlers}
       >
         {/* y 轴网格与刻度 */}
         {ticks.map((t) => (

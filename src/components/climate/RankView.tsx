@@ -247,7 +247,7 @@ export function RankView({
   const active = DIMENSIONS.find((d) => d.key === dim)!;
 
   return (
-    <div className="mx-auto max-w-5xl px-5 py-6 sm:px-8">
+    <div className="safe-bottom mx-auto max-w-5xl px-5 py-6 sm:px-8">
       <header className="mb-4">
         <h2 className="text-xl font-semibold tracking-tight text-ink">旅居推荐排行</h2>
         <p className="mt-1.5 text-[13px] leading-relaxed text-faint">

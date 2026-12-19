@@ -8,14 +8,14 @@
  */
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { AtlasModule } from "@/lib/climate/atlas";
 import { FAULTS, QUAKES } from "@/lib/climate/atlas/faults";
 import { loadProbe, type Probe } from "@/lib/climate/atlas/probe";
 import { HUM_COMFORT_BAND } from "@/lib/climate/env";
 import type { DimKey } from "@/lib/climate/score";
 import type { CityId } from "@/lib/climate/types";
-import type { MapPoint } from "./MapIndex";
+import { AtlasZoomControls, useAtlasZoom } from "./AtlasZoom";
 import {
   C,
   GROUP_COLOR,
@@ -23,7 +23,9 @@ import {
   bandColorOf,
   isMajor,
   makeProject,
+  scaleBarOf,
   segPath,
+  type MapPoint,
   type ProbeRead,
 } from "./atlasShared";
 
@@ -88,6 +90,10 @@ export function AtlasCombined({
   }, [frames]);
 
   const [probe, setProbe] = useState<ProbeRead | null>(null);
+  /** 图例在手机上默认收起,避免 196px 宽的卡片盖住地图。 */
+  const [legendOpen, setLegendOpen] = useState(() => window.innerWidth >= 640);
+  /** 点按后固定读数;与单省视图同一套交互。 */
+  const [pinned, setPinned] = useState(false);
   const svgRef = useRef<SVGSVGElement | null>(null);
   const contRef = useRef<HTMLDivElement | null>(null);
   const probesRef = useRef<Record<string, Probe>>({});
@@ -107,6 +113,7 @@ export function AtlasCombined({
       for (const e of list) if (e) m[e[0]] = e[1];
       probesRef.current = m;
       setProbe(null);
+      setPinned(false);
     });
     return () => {
       alive = false;
@@ -187,21 +194,14 @@ export function AtlasCombined({
     return out;
   }, [allPoints, projects, selectedId, showScore, layerDim, cityScores]);
 
-  /** 鼠标移到拼合图上任意位置,先判断落在哪一省,再读该省探针。 */
-  const onMove = (e: ReactMouseEvent<SVGSVGElement>) => {
-    const svg = svgRef.current;
+  /** 屏幕坐标 → 先判断落在哪一省,再读该省探针;在图外或省外返回 null。 */
+  function readProbe(clientX: number, clientY: number): ProbeRead | null {
     const cont = contRef.current;
-    if (!svg || !cont) return;
-    const rect = svg.getBoundingClientRect();
-    const scale = Math.min(rect.width / view.w, rect.height / view.h);
-    const ox = (rect.width - view.w * scale) / 2;
-    const oy = (rect.height - view.h * scale) / 2;
-    const vx = (e.clientX - rect.left - ox) / scale;
-    const vy = (e.clientY - rect.top - oy) / scale;
-    if (vx < 0 || vy < 0 || vx > view.w || vy > view.h) {
-      setProbe(null);
-      return;
-    }
+    const w = zoomApi.clientToWorld(clientX, clientY);
+    if (!cont || !w) return null;
+    const vx = w.x;
+    const vy = w.y;
+    if (vx < 0 || vy < 0 || vx > view.w || vy > view.h) return null;
     for (const f of frames) {
       const lx = (vx - f.x) / f.k;
       const ly = (vy - f.y) / f.k;
@@ -211,15 +211,43 @@ export function AtlasCombined({
       const gx = Math.min(p.meta.w - 1, Math.floor(((lx / f.m.VIEW.w) * p.meta.cw) / p.meta.cell));
       const gy = Math.min(p.meta.h - 1, Math.floor(((ly / f.m.VIEW.h) * p.meta.ch) / p.meta.cell));
       const v = p.at(gx, gy);
-      if (!v || !v.inMask) {
-        setProbe(null);
-        return;
-      }
-      const cx = e.clientX - cont.getBoundingClientRect().left;
-      const cy = e.clientY - cont.getBoundingClientRect().top;
-      setProbe({ cx, cy, flip: cx > cont.getBoundingClientRect().width - 190, v });
-      return;
+      if (!v || !v.inMask) return null;
+      const cr = cont.getBoundingClientRect();
+      const cx = clientX - cr.left;
+      const cy = clientY - cr.top;
+      return { cx, cy, flip: cx > cr.width - 190, v };
     }
+    return null;
+  }
+
+  const zoomApi = useAtlasZoom({
+    svgRef,
+    contRef,
+    view,
+    enabled: frames.length > 0,
+    resetKey: frames.map((f) => f.m.KEY).join(","),
+    onHover: (x, y) => {
+      if (!pinned) setProbe(readProbe(x, y));
+    },
+    onTap: (x, y) => {
+      const p = readProbe(x, y);
+      setProbe(p);
+      setPinned(p !== null);
+    },
+    onLeave: () => {
+      if (!pinned) setProbe(null);
+    },
+    onClear: () => {
+      setPinned(false);
+      setProbe(null);
+    },
+  });
+
+  const { zoom } = zoomApi;
+  const inv = 1 / zoom.k;
+
+  const unpin = () => {
+    setPinned(false);
     setProbe(null);
   };
 
@@ -233,16 +261,16 @@ export function AtlasCombined({
   const levels = frames[0]?.m.FIELD_LEVELS[sel] ?? [];
   const bands = frames[0]?.m.BAND_COLORS[sel] ?? [];
   const scaleW = (100 * BASE_S) / 6371;
+  const bar = scaleBarOf(scaleW, zoom.k);
 
   return (
     <div ref={contRef} className="relative min-h-0 flex-1">
       <svg
         ref={svgRef}
         viewBox={`0 0 ${view.w} ${view.h}`}
-        className="h-full w-full"
+        className="h-full w-full touch-none select-none"
         preserveAspectRatio="xMidYMid meet"
-        onMouseMove={onMove}
-        onMouseLeave={() => setProbe(null)}
+        {...zoomApi.handlers}
       >
         <defs>
           {frames.map((f) => (
@@ -251,6 +279,8 @@ export function AtlasCombined({
             </clipPath>
           ))}
         </defs>
+
+        <g transform={`translate(${zoom.tx} ${zoom.ty}) scale(${zoom.k})`}>
 
         {/* 底图:地势层用晕渲底图,其余专题用分层设色图 */}
         {frames.map((f) => (
@@ -273,7 +303,7 @@ export function AtlasCombined({
             {elevPaths.map((g) => (
               <g key={g.key} clipPath={`url(#${g.clip})`} transform={g.transform}>
                 {g.paths.map((p) => (
-                  <path key={p.v} d={p.d} strokeWidth={p.w} strokeOpacity={p.o} />
+                  <path key={p.v} d={p.d} strokeWidth={p.w} strokeOpacity={p.o} vectorEffect="non-scaling-stroke" />
                 ))}
               </g>
             ))}
@@ -290,7 +320,7 @@ export function AtlasCombined({
                 <g key={f.m.KEY} clipPath={`url(#atlas-all-clip-${f.m.KEY})`}>
                   <g fill="none" stroke={C.fault} strokeWidth={2.2 * f.k} strokeDasharray="8 4.5" strokeLinecap="round" opacity={0.85}>
                     {FAULTS.map((fa) => (
-                      <path key={fa.name} d={fa.pts.map(([lon, lat]) => project(lat, lon)).map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("")} />
+                      <path key={fa.name} d={fa.pts.map(([lon, lat]) => project(lat, lon)).map(([x, y], i) => `${i ? "L" : "M"}${x.toFixed(1)} ${y.toFixed(1)}`).join("")} vectorEffect="non-scaling-stroke" />
                     ))}
                   </g>
                 </g>
@@ -302,7 +332,7 @@ export function AtlasCombined({
           {fieldPaths.map((g) => (
             <g key={g.key} clipPath={`url(#${g.clip})`} transform={g.transform}>
               {g.paths.map((p) => (
-                <path key={p.v} d={p.d} strokeWidth={1.9} strokeOpacity={0.92} />
+                <path key={p.v} d={p.d} strokeWidth={1.9} strokeOpacity={0.92} vectorEffect="non-scaling-stroke" />
               ))}
             </g>
           ))}
@@ -320,9 +350,9 @@ export function AtlasCombined({
                     const [x, y] = project(q.lat, q.lon);
                     const r = Math.max(2.8, (q.m - 5.2) * 3.8) * f.k;
                     return (
-                      <g key={`${q.y}${q.place}`}>
-                        <circle cx={x} cy={y} r={r} fill={C.quake} fillOpacity={0.34} stroke={C.quake} strokeWidth={1} />
-                        <circle cx={x} cy={y} r={1.4} fill={C.quake} />
+                      <g key={`${q.y}${q.place}`} transform={`translate(${x} ${y}) scale(${inv.toFixed(4)})`}>
+                        <circle cx={0} cy={0} r={r} fill={C.quake} fillOpacity={0.34} stroke={C.quake} strokeWidth={1} />
+                        <circle cx={0} cy={0} r={1.4} fill={C.quake} />
                         <title>{`${q.y} 年 ${q.place} M${q.m.toFixed(1)}`}</title>
                       </g>
                     );
@@ -341,6 +371,7 @@ export function AtlasCombined({
             stroke={C.lineStrong}
             strokeWidth={1.4}
             strokeLinejoin="round"
+            vectorEffect="non-scaling-stroke"
           />
         ))}
 
@@ -358,7 +389,12 @@ export function AtlasCombined({
             }
             if (!n) return null;
             return (
-              <text key={f.m.KEY} x={f.x + (sx / n) * f.k} y={f.y + (sy / n) * f.k} textAnchor="middle" dominantBaseline="middle">
+              <text
+                key={f.m.KEY}
+                transform={`translate(${f.x + (sx / n) * f.k} ${f.y + (sy / n) * f.k}) scale(${inv.toFixed(4)})`}
+                textAnchor="middle"
+                dominantBaseline="middle"
+              >
                 {f.m.NAME}
               </text>
             );
@@ -375,10 +411,15 @@ export function AtlasCombined({
             const sc = showScore && layerDim ? cityScores[p.id]?.[layerDim] : undefined;
             const fill = sc != null ? bandColorOf(frames.find((f) => f.m.KEY === key)?.m ?? null, sel, sc) : C.city;
             return (
-              <g key={p.id} style={{ cursor: "pointer" }} onClick={() => onSelect(p.id)}>
-                {on && <circle cx={x} cy={y} r={9} fill="none" stroke={fill} strokeWidth={1.4} opacity={0.65} />}
-                <circle cx={x} cy={y} r={on ? 4 : 2.8} fill={fill} stroke={C.paper} strokeWidth={1.2} />
-                <circle cx={x} cy={y} r={9} fill="transparent" />
+              <g
+                key={p.id}
+                style={{ cursor: "pointer" }}
+                onClick={() => onSelect(p.id)}
+                transform={`translate(${x} ${y}) scale(${inv.toFixed(4)})`}
+              >
+                {on && <circle cx={0} cy={0} r={9} fill="none" stroke={fill} strokeWidth={1.4} opacity={0.65} />}
+                <circle cx={0} cy={0} r={on ? 4 : 2.8} fill={fill} stroke={C.paper} strokeWidth={1.2} />
+                <circle cx={0} cy={0} r={9} fill="transparent" />
                 <title>{`${p.name}${sc != null ? ` · ${sc.toFixed(1)} 分` : ""} · 海拔 ${p.elevation} m`}</title>
               </g>
             );
@@ -389,8 +430,7 @@ export function AtlasCombined({
           {cityLabels.map((l) => (
             <text
               key={l.id}
-              x={l.x}
-              y={l.y}
+              transform={`translate(${l.x} ${l.y}) scale(${inv.toFixed(4)})`}
               textAnchor={l.end ? "end" : "start"}
               dominantBaseline="middle"
               fontWeight={l.on ? 700 : 400}
@@ -403,12 +443,15 @@ export function AtlasCombined({
             </text>
           ))}
         </g>
+        </g>
       </svg>
+
+      <AtlasZoomControls zoom={zoom} onZoomIn={zoomApi.zoomIn} onZoomOut={zoomApi.zoomOut} onReset={zoomApi.reset} />
 
       {/* 探针读数 */}
       {probe && (
         <div
-          className="pointer-events-none absolute z-10 rounded-md border px-2 py-1.5 shadow-md"
+          className={`absolute z-10 rounded-md border px-2 py-1.5 shadow-md ${pinned ? "pointer-events-auto" : "pointer-events-none"}`}
           style={{
             left: probe.cx,
             top: probe.cy,
@@ -417,12 +460,24 @@ export function AtlasCombined({
             borderColor: C.line,
           }}
         >
+          {pinned && (
+            <button
+              type="button"
+              aria-label="取消固定读数"
+              onClick={unpin}
+              className="absolute -right-2.5 -top-2.5 flex h-5 w-5 items-center justify-center rounded-full border text-[12px] leading-none shadow-sm"
+              style={{ background: C.paper, borderColor: C.line, color: C.label }}
+            >
+              ×
+            </button>
+          )}
           <div className="flex items-baseline gap-1">
             <span className="font-mono text-[16px] font-semibold" style={{ color: groupColor }}>
               {probeValue.toFixed(probeDecimals)}
             </span>
             <span className="text-[10px]" style={{ color: C.label }}>
               {probeUnit} · {probeLabel}
+              {pinned && <span style={{ color: C.lineStrong }}> · 已固定</span>}
             </span>
           </div>
           <div className="mt-0.5 whitespace-nowrap font-mono text-[9.5px]" style={{ color: C.lineStrong }}>
@@ -444,14 +499,26 @@ export function AtlasCombined({
         </div>
       )}
 
-      {/* 图例(各省共用一套色阶) */}
+      {/* 图例(各省共用一套色阶;窄屏可折叠) */}
       <div
-        className="absolute left-3 top-3 w-[196px] rounded-md border px-2.5 py-2 shadow-sm"
+        className={`absolute left-3 top-3 max-w-[calc(100%-1.5rem)] rounded-md border shadow-sm ${legendOpen ? "w-[196px]" : "w-auto"}`}
         style={{ background: `${C.paper}f2`, borderColor: C.line }}
       >
-        <div className="text-[10px] font-semibold" style={{ color: C.label }}>
-          图例 · {activeMeta ? activeMeta.label : group === "quake" ? "地震" : "地势"}
-        </div>
+        <button
+          type="button"
+          onClick={() => setLegendOpen((v) => !v)}
+          aria-expanded={legendOpen}
+          className="flex w-full items-center justify-between gap-3 px-2.5 py-1.5 text-left text-[10px] font-semibold"
+          style={{ color: C.label }}
+        >
+          <span>图例 · {activeMeta ? activeMeta.label : group === "quake" ? "地震" : "地势"}</span>
+          <span className="shrink-0 text-[9px] font-normal" style={{ color: C.lineStrong }}>
+            {legendOpen ? "收起" : "展开"}
+          </span>
+        </button>
+
+        {legendOpen && (
+        <div className="px-2.5 pb-2">
 
         {activeMeta && bands.length > 0 && (
           <div className="mt-1.5">
@@ -536,15 +603,17 @@ export function AtlasCombined({
         )}
 
         <div className="mt-2 border-t pt-1.5" style={{ borderColor: C.line }}>
-          <svg width={scaleW} height="10" className="block">
-            <line x1="0" y1="4" x2={scaleW} y2="4" stroke={C.lineStrong} strokeWidth="1" />
+          <svg width={bar.width} height="10" className="block">
+            <line x1="0" y1="4" x2={bar.width} y2="4" stroke={C.lineStrong} strokeWidth="1" />
             <line x1="0" y1="1" x2="0" y2="7" stroke={C.lineStrong} strokeWidth="1" />
-            <line x1={scaleW} y1="1" x2={scaleW} y2="7" stroke={C.lineStrong} strokeWidth="1" />
+            <line x1={bar.width} y1="1" x2={bar.width} y2="7" stroke={C.lineStrong} strokeWidth="1" />
           </svg>
           <div className="font-mono text-[9px]" style={{ color: C.lineStrong }}>
-            0 —— 100 km
+            0 —— {bar.km} km
           </div>
         </div>
+        </div>
+        )}
       </div>
     </div>
   );

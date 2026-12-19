@@ -8,9 +8,9 @@
  */
 "use client";
 
-import { useState, type MouseEvent } from "react";
 import { HUM_COMFORT_BAND, type MonthlyEnv } from "@/lib/climate/env";
 import type { MonthlyTemp } from "@/lib/climate/types";
+import { useChartHover } from "./useChartHover";
 
 const W = 760;
 const H = 360;
@@ -101,7 +101,7 @@ export function CompareChart({
   domain: [number, number];
   metric: Metric;
 }) {
-  const [hover, setHover] = useState<number | null>(null);
+  const { hover, handlers } = useChartHover({ width: W, padL: PAD.l, padR: PAD.r });
   const [lo, hi] = domain;
   const span = hi - lo || 1;
   const isHum = metric === "hum";
@@ -124,17 +124,6 @@ export function CompareChart({
   const overflow = order.length ? order[order.length - 1].y - (PAD.t + INNER_H) : 0;
   for (const o of order) labelY[o.i] = o.y - Math.max(0, overflow);
 
-  const handleMove = (e: MouseEvent<SVGSVGElement>) => {
-    const box = e.currentTarget.getBoundingClientRect();
-    if (box.width === 0) return;
-    const x = ((e.clientX - box.left) / box.width) * W;
-    if (x < PAD.l || x > PAD.l + INNER_W) {
-      setHover(null);
-      return;
-    }
-    setHover(Math.min(11, Math.max(0, Math.floor((x - PAD.l) / SLOT))));
-  };
-
   const readout =
     hover === null
       ? []
@@ -151,15 +140,14 @@ export function CompareChart({
             : `从 ${monthLabels[0]} 月起的${METRIC_LABEL[metric]}折线对比`}
         </span>
         <span className="font-mono text-[11px] text-muted">
-          {hover === null ? (series.length ? "悬停查看同月数值" : "还未选中城市") : `${monthLabels[hover]}月 · 按高到低`}
+          {hover === null ? (series.length ? "悬停或点按查看同月数值" : "还未选中城市") : `${monthLabels[hover]}月 · 按高到低`}
         </span>
       </div>
 
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full rounded-lg border border-line bg-surface"
-        onMouseMove={handleMove}
-        onMouseLeave={() => setHover(null)}
+        className="w-full touch-pan-y select-none rounded-lg border border-line bg-surface"
+        {...handlers}
       >
         {/* 湿度舒适带:与宜居度评分模型的最佳湿度区间一致 */}
         {isHum && (

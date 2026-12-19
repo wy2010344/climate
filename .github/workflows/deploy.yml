@@ -25,6 +25,9 @@ jobs:
           node-version: 22
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # 数据一致性校验:图册栅格探针 vs 评分模型(约 2s);随后 build 自带 tsc --noEmit。
+      - name: Verify atlas consistency
+        run: pnpm verify:atlas
       - run: pnpm build
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
