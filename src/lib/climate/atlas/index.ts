@@ -79,6 +79,23 @@ const LOADERS: Record<AtlasProvince, () => Promise<AtlasModule>> = {
   chongqing: () => import("./chongqing"),
 };
 
+/**
+ * 图册数据里的资源路径按站点根路径书写("/atlas/..."),部署到子路径
+ * (GitHub Pages 的 /climate/)时必须补上 Vite 的 base 前缀,否则请求会落到域名根。
+ */
+const BASE = import.meta.env.BASE_URL;
+
+function withBase(path: string): string {
+  return BASE + path.replace(/^\/+/, "");
+}
+
 export function loadAtlasData(province: AtlasProvince): Promise<AtlasModule> {
-  return LOADERS[province]();
+  return LOADERS[province]().then((m) => ({
+    ...m,
+    ASSETS: {
+      relief: withBase(m.ASSETS.relief),
+      field: (key) => withBase(m.ASSETS.field(key)),
+      probe: withBase(m.ASSETS.probe),
+    },
+  }));
 }

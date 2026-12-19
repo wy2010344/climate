@@ -38,7 +38,9 @@ export interface Probe {
 }
 
 /** 加载并解析探针数据。 */
-export async function loadProbe(url = "/atlas/yunnan-probe.bin"): Promise<Probe> {
+export async function loadProbe(
+  url: string = import.meta.env.BASE_URL + "atlas/yunnan-probe.bin",
+): Promise<Probe> {
   const res = await fetch(url);
   if (!res.ok) throw new Error(`探针数据加载失败:HTTP ${res.status}`);
   const buf = await res.arrayBuffer();
