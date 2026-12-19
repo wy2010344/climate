@@ -33,11 +33,24 @@ export default defineConfig({
         ],
       },
       workbox: {
-        // 图册数据和栅格资源(pre-generated)一并缓存,离线可用。
+        // 应用壳与各省数据预缓存;图册 PNG/探针体量大(4MB+,通常只看当下一两张),
+        // 不放进 install 期的 precache,改由 runtimeCaching 在首次用到时缓存。
         globPatterns: ["**/*.{js,css,html,png,bin,svg,woff2}"],
+        globIgnores: ["atlas/**"],
         maximumFileSizeToCacheInBytes: 8 * 1024 * 1024,
         navigateFallback: `${base}index.html`,
         cleanupOutdatedCaches: true,
+        runtimeCaching: [
+          {
+            urlPattern: ({ url }) => url.pathname.startsWith(`${base}atlas/`),
+            handler: "CacheFirst",
+            options: {
+              cacheName: "climate-atlas",
+              expiration: { maxEntries: 200 },
+              cacheableResponse: { statuses: [0, 200] },
+            },
+          },
+        ],
       },
       devOptions: { enabled: false },
     }),
