@@ -8,9 +8,12 @@ import type { CityId } from "./types";
 
 export type ViewMode = "band" | "compare" | "map" | "rank" | "scale";
 export type CompareMetric = "max" | "mean" | "min" | "hum";
+/** 推荐视图:单城排行 / 候鸟迁徙组合。 */
+export type RankMode = "single" | "migrate";
 
 export interface AppUrlState {
   view: ViewMode;
+  rankMode: RankMode;
   selected: CityId;
   picked: CityId[];
   metric: CompareMetric;
@@ -25,6 +28,7 @@ const VIEWS: ViewMode[] = ["band", "compare", "map", "rank", "scale"];
 const METRICS: CompareMetric[] = ["max", "mean", "min", "hum"];
 const DEFAULT_INPUT: Omit<AppUrlState, "startMonth"> = {
   view: "map",
+  rankMode: "single",
   selected: "kunming",
   picked: DEFAULT_PICKED,
   metric: "mean",
@@ -38,6 +42,7 @@ export function parseUrlState(validCityIds: ReadonlySet<string>, hash: string): 
     v && validCityIds.has(v) ? (v as CityId) : null;
 
   const view = VIEWS.find((v) => v === q.get("view")) ?? DEFAULT_INPUT.view;
+  const rankMode: RankMode = q.get("rank") === "migrate" ? "migrate" : DEFAULT_INPUT.rankMode;
   const selected = city(q.get("city")) ?? DEFAULT_INPUT.selected;
   const metric = METRICS.find((v) => v === q.get("metric")) ?? DEFAULT_INPUT.metric;
   const dim = DIMENSIONS.find((d) => d.key === q.get("dim"))?.key ?? DEFAULT_INPUT.dim;
@@ -53,13 +58,14 @@ export function parseUrlState(validCityIds: ReadonlySet<string>, hash: string): 
   const startMonth =
     q.has("start") && Number.isInteger(startRaw) && startRaw >= 1 && startRaw <= 12 ? startRaw : undefined;
 
-  return { view, selected, picked, metric, dim, startMonth };
+  return { view, rankMode, selected, picked, metric, dim, startMonth };
 }
 
 /** 序列化 hash(默认值不写,保持链接短);全部为默认时返回空串。 */
 export function serializeUrlState(s: AppUrlState): string {
   const q = new URLSearchParams();
   if (s.view !== DEFAULT_INPUT.view) q.set("view", s.view);
+  if (s.rankMode !== DEFAULT_INPUT.rankMode) q.set("rank", s.rankMode);
   if (s.selected !== DEFAULT_INPUT.selected) q.set("city", s.selected);
   const isDefaultPicked =
     s.picked.length === DEFAULT_PICKED.length && s.picked.every((id, i) => id === DEFAULT_PICKED[i]);

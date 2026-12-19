@@ -30,7 +30,7 @@ import { MONTHLY_ENV, ENV_PERIOD, HUM_COMFORT_BAND } from "@/lib/climate/env";
 import { MONTHLY_PM25, PM25_PERIOD } from "@/lib/climate/air";
 import { monthSequence, reorderByMonth } from "@/lib/climate/month";
 import { DEFAULT_WEIGHTS, scoreAll, scoreOf, type ComfortWeights, type DimKey } from "@/lib/climate/score";
-import { parseUrlState, serializeUrlState, type CompareMetric, type ViewMode } from "@/lib/climate/urlState";
+import { parseUrlState, serializeUrlState, type CompareMetric, type RankMode, type ViewMode } from "@/lib/climate/urlState";
 import type { CityId, MonthlyTemp } from "@/lib/climate/types";
 import { Toggle, cn } from "@/components/ui";
 import { TempBandChart } from "./TempBandChart";
@@ -177,6 +177,7 @@ export function ClimateApp() {
   /** 首帧从 URL hash 恢复可分享的状态(选中城市、视图、已勾选城市、指标、起始月)。 */
   const [initial] = useState(() => parseUrlState(CITY_IDS, window.location.hash));
   const [view, setView] = useState<ViewMode>(initial.view);
+  const [rankMode, setRankMode] = useState<RankMode>(initial.rankMode);
   const [selected, setSelected] = useState<CityId>(initial.selected);
   const [picked, setPicked] = useState<CityId[]>(initial.picked);
   const [metric, setMetric] = useState<CompareMetric>(initial.metric);
@@ -261,10 +262,10 @@ export function ClimateApp() {
 
   /** 状态变化时用 replaceState 同步 hash(不产生历史记录刷屏),分享 / 收藏即得当前视图。 */
   useEffect(() => {
-    const hash = serializeUrlState({ view, selected, picked, metric, dim, startMonth });
+    const hash = serializeUrlState({ view, rankMode, selected, picked, metric, dim, startMonth });
     const url = `${window.location.pathname}${window.location.search}${hash}`;
     window.history.replaceState(null, "", url);
-  }, [view, selected, picked, metric, dim, startMonth]);
+  }, [view, rankMode, selected, picked, metric, dim, startMonth]);
 
   const scoreMap = useMemo(() => new Map(scoreAll().map((s) => [s.id, s])), []);
   const regions = useMemo(() => Array.from(new Set(CLIMATES.map((c) => c.region))), []);
@@ -607,6 +608,8 @@ export function ClimateApp() {
           <RankView
             selected={selected}
             onSelect={setSelected}
+            rankMode={rankMode}
+            onRankMode={setRankMode}
             dim={dim}
             onDim={setDim}
             weights={weights}
