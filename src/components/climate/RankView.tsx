@@ -1,24 +1,89 @@
 /**
  * 旅居推荐排行:按某一偏好维度(综合 / 避暑 / 避寒 / 多日照 / 少雨 / 怕风)对全部候选城市排序,
  * 左侧榜单 + 右侧选中城市详情(逐月舒适度日历 + 六维指标)。
+ * 支持按「旅居时段」只看某几个月的舒适度(日历同步高亮),并支持机场 / 铁路 / 医院 / 租金 / 海拔 / 灾害等硬条件筛选。
  */
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { CLIMATES } from "@/lib/climate/cities";
 import { URBAN } from "@/lib/climate/archive";
+import {
+  NO_HARD_FILTERS,
+  matchesHardFilters,
+  type HardFilters,
+} from "@/lib/climate/filters";
+import { monthSequence } from "@/lib/climate/month";
 import {
   DEFAULT_WEIGHTS,
   DIMENSIONS,
   normalizedWeights,
-  rankBy,
+  periodComfort,
+  periodOverall,
+  scoreAll,
   scoreOf,
+  type CityScore,
   type ComfortWeights,
   type DimKey,
 } from "@/lib/climate/score";
 import type { CityId } from "@/lib/climate/types";
 import { cn } from "@/components/ui";
 import { ComfortCalendar } from "./ComfortCalendar";
+import { HardFiltersPanel } from "./HardFilters";
+
+/** 旅居时段:从 start 月起连续 span 个月(可跨年)。span=12 视同全年。 */
+interface Period {
+  start: number;
+  span: number;
+}
+const FULL_YEAR: Period = { start: 1, span: 12 };
+const PERIOD_PRESETS: Array<{ key: string; label: string; period: Period }> = [
+  { key: "year", label: "全年", period: FULL_YEAR },
+  { key: "summer", label: "盛夏 7–8 月", period: { start: 7, span: 2 } },
+  { key: "winter", label: "避寒 12–2 月", period: { start: 12, span: 3 } },
+];
+const CLIMATE_DIMS: ReadonlySet<DimKey> = new Set<DimKey>([
+  "overall",
+  "summer",
+  "winter",
+  "sunny",
+  "dry",
+  "calm",
+]);
+
+function monthsOfPeriod(p: Period): number[] {
+  return monthSequence(p.start).slice(0, p.span);
+}
+
+/** 7–8 月 / 12–2 月 / 全年。 */
+function periodText(months: number[]): string {
+  if (months.length >= 12) return "全年";
+  return months.length === 1 ? `${months[0]} 月` : `${months[0]}–${months[months.length - 1]} 月`;
+}
+
+function presetKeyOf(p: Period): string | null {
+  return (
+    PERIOD_PRESETS.find(
+      (x) => x.period.span === p.span && (p.span === 12 || x.period.start === p.start),
+    )?.key ?? null
+  );
+}
+
+/** 当前维度在指定旅居时段下的取值;months 为 null 时沿用原有全年口径。 */
+function dimValue(s: CityScore, dim: DimKey, months: number[] | null, weights: ComfortWeights): number {
+  if (!months) return s[dim];
+  if (dim === "overall") return periodOverall(s, weights, months);
+  if (dim === "summer" || dim === "winter") return periodComfort(s, months);
+  if (dim === "sunny" || dim === "dry" || dim === "calm") {
+    const key = dim === "sunny" ? "sun" : dim === "dry" ? "rain" : "wind";
+    const set = new Set(months);
+    const picked = s.months.filter((m) => set.has(m.m));
+    return (
+      Math.round((picked.reduce((sum, m) => sum + m[key], 0) / Math.max(1, picked.length)) * 10) / 10
+    );
+  }
+  return s[dim];
+}
 
 function barColor(v: number) {
   const hue = Math.max(0, Math.min(130, (v - 45) * 2.6));
@@ -154,8 +219,17 @@ function WeightPanel({
 
 const MEDAL = ["bg-acc-yellow-fg text-black", "bg-muted/40 text-ink", "bg-acc-orange-fg/70 text-black"];
 
-function Detail({ id, weights }: { id: CityId; weights: ComfortWeights }) {
+function Detail({
+  id,
+  weights,
+  windowMonths,
+}: {
+  id: CityId;
+  weights: ComfortWeights;
+  windowMonths: number[] | null;
+}) {
   const score = useMemo(() => scoreOf(id, weights), [id, weights]);
+  const periodC = windowMonths ? periodComfort(score, windowMonths) : null;
   const dims: Array<{ key: DimKey; label: string }> = [
     { key: "overall", label: "综合" },
     { key: "summer", label: "避暑" },
@@ -187,6 +261,19 @@ function Detail({ id, weights }: { id: CityId; weights: ComfortWeights }) {
           城区约 {URBAN[id].pop} 万人 · 建成区约 {URBAN[id].area} km²
         </p>
 
+        {windowMonths && periodC != null && (
+          <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-lg border border-line bg-surface-mute/40 px-2.5 py-1.5 text-[11px]">
+            <span className="text-faint">所选时段 {periodText(windowMonths)}</span>
+            <span className="text-muted">
+              气候均分 <b className="font-mono font-semibold text-ink">{periodC.toFixed(1)}</b>
+            </span>
+            <span className="text-muted">
+              时段综合 <b className="font-mono font-semibold text-ink">{periodOverall(score, weights, windowMonths).toFixed(1)}</b>
+            </span>
+            <span className="ml-auto text-[10px] text-faint">下方 12 项指标为全年口径</span>
+          </div>
+        )}
+
         <div className="mt-3 grid grid-cols-3 gap-2">
           {dims.map((d) => {
             const v = (score as Record<DimKey, number>)[d.key];
@@ -202,7 +289,7 @@ function Detail({ id, weights }: { id: CityId; weights: ComfortWeights }) {
           })}
         </div>
       </div>
-      <ComfortCalendar score={score} />
+      <ComfortCalendar score={score} highlight={windowMonths ?? undefined} />
 
       {/* 院落与邻里无法用公开数据打分,只给一份实地核验清单,避免分数制造虚假精确感。 */}
       <details className="rounded-xl border border-line bg-surface">
@@ -233,6 +320,8 @@ export function RankView({
   onDim,
   weights,
   onWeights,
+  hard,
+  onHard,
 }: {
   selected: CityId;
   onSelect: (id: CityId) => void;
@@ -242,9 +331,30 @@ export function RankView({
   /** 自定义权重:与单城 / 日历共用,保证全站同一套算法。 */
   weights: ComfortWeights;
   onWeights: (w: ComfortWeights) => void;
+  /** 硬条件:与城市抽屉共用同一份,一票否决。 */
+  hard: HardFilters;
+  onHard: (h: HardFilters) => void;
 }) {
-  const ranked = useMemo(() => rankBy(dim, weights), [dim, weights]);
+  const [period, setPeriod] = useState<Period>(FULL_YEAR);
+  const months = useMemo(() => monthsOfPeriod(period), [period]);
+  /** 非全年时用于排序与日历高亮;全年时为 null(沿用原有全年口径)。 */
+  const periodMonths = period.span < 12 ? months : null;
   const active = DIMENSIONS.find((d) => d.key === dim)!;
+  const scoreList = useMemo(() => scoreAll(undefined, weights), [weights]);
+
+  const ranked = useMemo(
+    () =>
+      scoreList
+        .filter((c) => matchesHardFilters(c, hard))
+        .map((c) => ({ c, v: dimValue(c, dim, periodMonths, weights) }))
+        .sort((a, b) => b.v - a.v),
+    [scoreList, hard, dim, periodMonths, weights],
+  );
+
+  const periodPreset = presetKeyOf(period);
+  const valueLabel = periodMonths && CLIMATE_DIMS.has(dim) ? "时段均分" : active.label;
+
+  const updatePeriod = (next: Period) => setPeriod(next.span >= 12 ? FULL_YEAR : next);
 
   return (
     <div className="safe-bottom mx-auto max-w-5xl px-5 py-6 sm:px-8">
@@ -264,70 +374,162 @@ export function RankView({
             图册没有对应的连续等值面。
           </p>
         )}
-        <div className="mt-3">
-          <Segmented<DimKey>
-            value={dim}
-            onChange={onDim}
-            options={DIMENSIONS.map((d) => ({ v: d.key, label: d.label }))}
-          />
+        <div className="mt-3 space-y-2">
+          <div>
+            <Segmented<DimKey>
+              value={dim}
+              onChange={onDim}
+              options={DIMENSIONS.map((d) => ({ v: d.key, label: d.label }))}
+            />
+          </div>
+
+          {/* 旅居时段:只看某几个月的舒适度 */}
+          <div className="rounded-xl border border-line bg-surface p-3">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1.5">
+              <span className="text-[12px] font-medium text-ink">旅居时段</span>
+              {PERIOD_PRESETS.map((p) => {
+                const on = periodPreset === p.key;
+                return (
+                  <button
+                    key={p.key}
+                    type="button"
+                    aria-pressed={on}
+                    onClick={() => updatePeriod(p.period)}
+                    className={cn(
+                      "rounded-full border px-2.5 py-0.5 text-[11px] transition-colors",
+                      on ? "border-transparent bg-ink text-white" : "border-line text-muted hover:text-ink",
+                    )}
+                  >
+                    {p.label}
+                  </button>
+                );
+              })}
+              <span aria-hidden className="mx-0.5 h-4 w-px bg-line-strong" />
+              <label className="flex items-center gap-1 text-[10.5px] text-faint">
+                起始
+                <select
+                  value={period.start}
+                  onChange={(e) => updatePeriod({ ...period, start: Number(e.target.value) })}
+                  className="rounded-md border border-line bg-surface px-1 py-0.5 font-mono text-[10.5px] text-ink outline-none focus:border-line-strong"
+                  aria-label="时段起始月"
+                >
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
+                    <option key={m} value={m}>
+                      {m} 月
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="flex items-center gap-1 text-[10.5px] text-faint">
+                持续
+                <select
+                  value={period.span}
+                  onChange={(e) => updatePeriod({ ...period, span: Number(e.target.value) })}
+                  className="rounded-md border border-line bg-surface px-1 py-0.5 font-mono text-[10.5px] text-ink outline-none focus:border-line-strong"
+                  aria-label="时段持续月数"
+                >
+                  {Array.from({ length: 12 }, (_, i) => i + 1).map((n) => (
+                    <option key={n} value={n}>
+                      {n} 个月
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            <p className="mt-1.5 text-[10.5px] leading-relaxed text-faint">
+              {periodMonths
+                ? `当前按 ${periodText(periodMonths)} 排序:综合分的气候项取该时段平均舒适度后再按权重合成;多日照 / 少雨 / 怕风取该时段对应子项均值;物价等非气候维度不随时段变化。右侧日历同步高亮所选月份。`
+                : "默认按全年排序;选一个时段(如 7–8 月避暑、12–2 月避寒)可只看那几个月的舒适度,并同步高亮右侧日历。"}
+            </p>
+          </div>
+
+          {/* 硬条件:一票否决 */}
+          <div className="rounded-xl border border-line bg-surface p-3">
+            <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2">
+              <span className="text-[12px] font-medium text-ink">硬条件筛选</span>
+              <span className="text-[10.5px] text-faint">一票否决 · 筛完再按当前维度排序</span>
+            </div>
+            <HardFiltersPanel value={hard} onChange={onHard} />
+          </div>
         </div>
         <WeightPanel weights={weights} onChange={onWeights} />
       </header>
 
       <div className="grid gap-5 lg:grid-cols-[1.15fr_1fr]">
         {/* 榜单 */}
-        <div className="overflow-hidden rounded-xl border border-line bg-surface">
-          <ul className="divide-y divide-line/70">
-            {ranked.map((c, i) => {
-              const v = (c as Record<DimKey, number>)[dim];
-              const isSel = c.id === selected;
-              return (
-                <li key={c.id}>
-                  <button
-                    type="button"
-                    onClick={() => onSelect(c.id)}
-                    className={cn(
-                      "flex w-full items-center gap-3 px-3 py-2 text-left transition-colors",
-                      isSel ? "bg-acc-orange-bg/40" : "hover:bg-surface-mute/60",
-                    )}
-                  >
-                    <span
-                      className={cn(
-                        "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold",
-                        i < 3 ? MEDAL[i] : "bg-surface-mute text-muted",
-                      )}
-                    >
-                      {i + 1}
-                    </span>
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-baseline gap-1.5">
-                        <span className="text-[13px] font-medium text-ink">{c.name}</span>
-                        <span className="text-[10px] text-faint">{c.region}</span>
-                      </div>
-                      <div className="mt-1 flex items-center gap-1.5">
-                        <span className="rounded bg-surface-mute px-1.5 py-px text-[9.5px] text-muted">{c.climateTag}</span>
-                        <span className="rounded bg-surface-mute px-1.5 py-px text-[9.5px] text-muted">{c.rainTag}</span>
-                      </div>
-                    </div>
-                    <div className="w-28 shrink-0 sm:w-36">
-                      <div className="mb-1 flex items-baseline justify-between">
-                        <span className="text-[10px] text-faint">{active.label}</span>
-                        <span className="font-mono text-[12px] font-medium text-ink">{v.toFixed(1)}</span>
-                      </div>
-                      <div className="h-1.5 overflow-hidden rounded-full bg-surface-mute">
-                        <div className="h-full rounded-full" style={{ width: `${v}%`, backgroundColor: barColor(v) }} />
-                      </div>
-                    </div>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+        <div>
+          <div className="mb-1.5 flex flex-wrap items-baseline justify-between gap-x-2 px-0.5 text-[11px] text-faint">
+            <span>
+              共 {ranked.length}/{CLIMATES.length} 城
+              {periodMonths && CLIMATE_DIMS.has(dim) ? ` · 按 ${periodText(periodMonths)} 排序` : ""}
+            </span>
+            {periodMonths && CLIMATE_DIMS.has(dim) && <span>分值列 = {valueLabel}</span>}
+          </div>
+          <div className="overflow-hidden rounded-xl border border-line bg-surface">
+            {ranked.length === 0 ? (
+              <div className="px-4 py-10 text-center text-[12px] leading-relaxed text-faint">
+                没有同时满足这些硬条件的城市
+                <button
+                  type="button"
+                  onClick={() => onHard(NO_HARD_FILTERS)}
+                  className="mx-auto mt-2 block rounded-md border border-line px-2.5 py-1 text-[11px] text-ink hover:bg-surface-mute"
+                >
+                  清空硬条件
+                </button>
+              </div>
+            ) : (
+              <ul className="divide-y divide-line/70">
+                {ranked.map(({ c, v }, i) => {
+                  const isSel = c.id === selected;
+                  return (
+                    <li key={c.id}>
+                      <button
+                        type="button"
+                        onClick={() => onSelect(c.id)}
+                        className={cn(
+                          "flex w-full items-center gap-3 px-3 py-2 text-left transition-colors",
+                          isSel ? "bg-acc-orange-bg/40" : "hover:bg-surface-mute/60",
+                        )}
+                      >
+                        <span
+                          className={cn(
+                            "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[12px] font-semibold",
+                            i < 3 ? MEDAL[i] : "bg-surface-mute text-muted",
+                          )}
+                        >
+                          {i + 1}
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-[13px] font-medium text-ink">{c.name}</span>
+                            <span className="text-[10px] text-faint">{c.region}</span>
+                          </div>
+                          <div className="mt-1 flex items-center gap-1.5">
+                            <span className="rounded bg-surface-mute px-1.5 py-px text-[9.5px] text-muted">{c.climateTag}</span>
+                            <span className="rounded bg-surface-mute px-1.5 py-px text-[9.5px] text-muted">{c.rainTag}</span>
+                          </div>
+                        </div>
+                        <div className="w-28 shrink-0 sm:w-36">
+                          <div className="mb-1 flex items-baseline justify-between">
+                            <span className="text-[10px] text-faint">{valueLabel}</span>
+                            <span className="font-mono text-[12px] font-medium text-ink">{v.toFixed(1)}</span>
+                          </div>
+                          <div className="h-1.5 overflow-hidden rounded-full bg-surface-mute">
+                            <div className="h-full rounded-full" style={{ width: `${v}%`, backgroundColor: barColor(v) }} />
+                          </div>
+                        </div>
+                      </button>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
         </div>
 
         {/* 选中城市详情 */}
         <div className="lg:sticky lg:top-2 lg:self-start">
-          <Detail id={selected} weights={weights} />
+          <Detail id={selected} weights={weights} windowMonths={periodMonths} />
         </div>
       </div>
     </div>

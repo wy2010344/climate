@@ -66,7 +66,9 @@ export function serializeUrlState(s: AppUrlState): string {
   if (!isDefaultPicked) q.set("picked", s.picked.join(","));
   if (s.metric !== DEFAULT_INPUT.metric) q.set("metric", s.metric);
   if (s.dim !== DEFAULT_INPUT.dim) q.set("dim", s.dim);
-  if (s.startMonth && s.startMonth >= 1 && s.startMonth <= 12) q.set("start", String(s.startMonth));
+  if (s.startMonth && s.startMonth >= 1 && s.startMonth <= 12 && s.startMonth !== 1) {
+    q.set("start", String(s.startMonth));
+  }
   const str = q.toString();
   return str ? `#${str}` : "";
 }

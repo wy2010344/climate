@@ -531,6 +531,39 @@ export function rankBy(dim: DimKey, weights: ComfortWeights = DEFAULT_WEIGHTS): 
   return all.sort((a, b) => b[dim] - a[dim]);
 }
 
+/**
+ * 所选旅居时段内的平均气候舒适度(0–100)。
+ * months 为月份数字 1–12 的数组(可跨年,如 [12,1,2]);基于当前权重下的逐月舒适度。
+ */
+export function periodComfort(score: CityScore, months: number[]): number {
+  const set = new Set(months);
+  const picked = score.months.filter((m) => set.has(m.m));
+  if (picked.length === 0) return score.climate;
+  return Math.round((picked.reduce((s, m) => s + m.score, 0) / picked.length) * 10) / 10;
+}
+
+/**
+ * 限定旅居时段后的综合分:气候项取该时段平均舒适度,物价 / 安全 / 便利等非气候项与全年一致,
+ * 再按当前权重的气候 / 非气候占比合成(safety 等仍用全年事实值,不随时段变化)。
+ */
+export function periodOverall(score: CityScore, weights: ComfortWeights, months: number[]): number {
+  const w = normalizedWeights(weights);
+  const climateShare = w.thermal + w.rain + w.humidity + w.wind + w.heat + w.frost + w.sun;
+  const pc = periodComfort(score, months);
+  return (
+    Math.round(
+      (pc * climateShare +
+        score.cost * w.cost +
+        score.safety * w.safety +
+        score.convenience * w.convenience +
+        score.courtyard * w.courtyard +
+        score.planting * w.planting +
+        score.market * w.market) *
+        10,
+    ) / 10
+  );
+}
+
 /** 维度元信息:供 UI 渲染分段控件与说明。 */
 export const DIMENSIONS: Array<{ key: DimKey; label: string; desc: string }> = [
   { key: "overall", label: "综合", desc: "气候分与物价 / 安全 / 便利按当前权重合成" },

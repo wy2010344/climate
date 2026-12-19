@@ -14,11 +14,17 @@
  */
 "use client";
 
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { dynamic } from "@/lib/dynamic";
-import { Check, List } from "@phosphor-icons/react/dist/ssr";
+import { Check, List, ShareNetwork } from "@phosphor-icons/react/dist/ssr";
 import { CLIMATES, climateOf } from "@/lib/climate/cities";
 import { ARCHIVES, ARCHIVE_FIELDS } from "@/lib/climate/archive";
+import {
+  NO_HARD_FILTERS,
+  activeHardFilterCount,
+  matchesHardFilters,
+  type HardFilters,
+} from "@/lib/climate/filters";
 import { computeStats } from "@/lib/climate/stats";
 import { MONTHLY_ENV, ENV_PERIOD, HUM_COMFORT_BAND } from "@/lib/climate/env";
 import { MONTHLY_PM25, PM25_PERIOD } from "@/lib/climate/air";
@@ -30,6 +36,7 @@ import { Toggle, cn } from "@/components/ui";
 import { TempBandChart } from "./TempBandChart";
 import { HumidityChart } from "./HumidityChart";
 import { ComfortCalendar } from "./ComfortCalendar";
+import { HardFiltersPanel } from "./HardFilters";
 import { RankView } from "./RankView";
 import { ScaleView } from "./ScaleView";
 import { MethodDialog } from "./MethodDialog";
@@ -188,7 +195,60 @@ export function ClimateApp() {
   const [query, setQuery] = useState("");
   const [region, setRegion] = useState("全部");
   const [sortBy, setSortBy] = useState<SortKey>("default");
+  /** 硬条件:推荐页与城市抽屉共用同一份,一票否决。 */
+  const [hardFilters, setHardFilters] = useState<HardFilters>(NO_HARD_FILTERS);
   const [methodOpen, setMethodOpen] = useState(false);
+  const [shareNote, setShareNote] = useState<string | null>(null);
+  const shareTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (shareTimer.current) window.clearTimeout(shareTimer.current);
+    },
+    [],
+  );
+
+  const showShareNote = (msg: string) => {
+    setShareNote(msg);
+    if (shareTimer.current) window.clearTimeout(shareTimer.current);
+    shareTimer.current = window.setTimeout(() => setShareNote(null), 2400);
+  };
+
+  /** 分享当前视图:支持 Web Share 就调系统面板,否则复制当前 URL(已含 hash 状态)。 */
+  const shareCurrentView = async () => {
+    const url = window.location.href;
+    if (typeof navigator.share === "function") {
+      try {
+        await navigator.share({ title: "旅居气候对比", text: "六省旅居气候图册与城市对比", url });
+        return;
+      } catch (err) {
+        // 用户取消不算失败;其他错误(权限/不支持)回落到复制链接。
+        if ((err as DOMException)?.name === "AbortError") return;
+      }
+    }
+    try {
+      await navigator.clipboard.writeText(url);
+      showShareNote("当前视图链接已复制");
+      return;
+    } catch {
+      /* 非安全上下文 / 权限被拒时用旧式复制回落 */
+    }
+    let ok = false;
+    try {
+      const ta = document.createElement("textarea");
+      ta.value = url;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      document.body.appendChild(ta);
+      ta.select();
+      ok = document.execCommand("copy");
+      ta.remove();
+    } catch {
+      ok = false;
+    }
+    showShareNote(ok ? "当前视图链接已复制" : "复制失败,请手动复制地址栏链接");
+  };
 
   const setStartMonth = (m: number) => {
     setStartMonthState(m);
@@ -214,6 +274,7 @@ export function ClimateApp() {
     const list = CLIMATES.filter(
       (c) =>
         (region === "全部" || c.region === region) &&
+        matchesHardFilters(c, hardFilters) &&
         (!q || c.name.toLowerCase().includes(q) || c.region.toLowerCase().includes(q) || c.id.includes(q)),
     );
     if (sortBy === "default") return list;
@@ -223,7 +284,7 @@ export function ClimateApp() {
       const sb = scoreMap.get(b.id)?.[sortBy] ?? -Infinity;
       return sb - sa;
     });
-  }, [query, region, sortBy, scoreMap]);
+  }, [query, region, sortBy, scoreMap, hardFilters]);
 
   /** 图表显示顺序的月份数字;数据与统计始终用自然月原始顺序。 */
   const monthOrder = useMemo(() => monthSequence(startMonth), [startMonth]);
@@ -327,6 +388,15 @@ export function ClimateApp() {
             ]}
           />
         </div>
+        <button
+          type="button"
+          aria-label="分享当前视图"
+          title="分享当前视图链接(含选中城市与设置)"
+          onClick={() => void shareCurrentView()}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line text-ink"
+        >
+          <ShareNetwork size={17} />
+        </button>
       </div>
 
       {/* 宽屏左侧:视图切换 + 城市列表;窄屏作为抽屉 */}
@@ -340,17 +410,27 @@ export function ClimateApp() {
         <div className="border-b border-line px-4 py-3">
           <div className="flex items-start justify-between gap-2">
             <h1 className="pt-0.5 text-[13px] font-semibold text-ink">旅居气候对比</h1>
-            <button
-              type="button"
-              onClick={() => {
-                setMethodOpen(true);
-                setDrawerOpen(false);
-              }}
-              className="shrink-0 rounded-md border border-line px-1.5 py-0.5 text-[10px] text-muted transition-colors hover:bg-surface-mute hover:text-ink"
-              title="数据来源、口径与复现方式"
-            >
-              数据与方法
-            </button>
+            <div className="flex shrink-0 items-center gap-1">
+              <button
+                type="button"
+                onClick={() => void shareCurrentView()}
+                className="rounded-md border border-line px-1.5 py-0.5 text-[10px] text-muted transition-colors hover:bg-surface-mute hover:text-ink"
+                title="分享当前视图链接(含选中城市与设置)"
+              >
+                分享
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMethodOpen(true);
+                  setDrawerOpen(false);
+                }}
+                className="rounded-md border border-line px-1.5 py-0.5 text-[10px] text-muted transition-colors hover:bg-surface-mute hover:text-ink"
+                title="数据来源、口径与复现方式"
+              >
+                数据与方法
+              </button>
+            </div>
           </div>
           <p className="mt-0.5 text-[11px] text-faint">{CLIMATES.length} 城 · 1995–2024 共 30 年逐月均值</p>
           <div className="mt-2">
@@ -433,6 +513,17 @@ export function ClimateApp() {
               {cityList.length}/{CLIMATES.length}
             </span>
           </div>
+          <details className="rounded-lg border border-line bg-surface-mute/25 px-2 py-1">
+            <summary className="cursor-pointer select-none text-[10.5px] text-muted marker:text-faint">
+              硬条件筛选
+              {activeHardFilterCount(hardFilters) > 0 && (
+                <span className="ml-1 rounded-full bg-ink px-1.5 py-px font-mono text-[9.5px] text-white">
+                  {activeHardFilterCount(hardFilters)}
+                </span>
+              )}
+            </summary>
+            <HardFiltersPanel className="pt-1.5" value={hardFilters} onChange={setHardFilters} />
+          </details>
         </div>
 
         <nav className="flex-1 overflow-y-auto p-2">
@@ -444,6 +535,7 @@ export function ClimateApp() {
                 onClick={() => {
                   setQuery("");
                   setRegion("全部");
+                  setHardFilters(NO_HARD_FILTERS);
                 }}
                 className="mx-auto mt-2 block rounded-md border border-line px-2.5 py-1 text-[11px] text-ink hover:bg-surface-mute"
               >
@@ -519,6 +611,8 @@ export function ClimateApp() {
             onDim={setDim}
             weights={weights}
             onWeights={setWeights}
+            hard={hardFilters}
+            onHard={setHardFilters}
           />
         ) : view === "map" ? (
           <div className="flex h-full min-h-0 flex-col">
@@ -667,6 +761,18 @@ export function ClimateApp() {
       </main>
 
       <MethodDialog open={methodOpen} onClose={() => setMethodOpen(false)} />
+      {shareNote && (
+        <div
+          className="pointer-events-none fixed inset-x-0 bottom-0 z-[95] flex justify-center px-4"
+          style={{ paddingBottom: "calc(1rem + env(safe-area-inset-bottom, 0px))" }}
+          role="status"
+          aria-live="polite"
+        >
+          <div className="rounded-full border border-line bg-ink px-3 py-1 text-[11.5px] text-white shadow-lg">
+            {shareNote}
+          </div>
+        </div>
+      )}
     </div>
   );
 }
