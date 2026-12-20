@@ -120,6 +120,21 @@ export const FACTS: Record<CityId, CityFacts> = {
   guangnan: { rent: 15, hospitals: 2, airport: false, rail: true, seismic: 0, typhoon: false, geoHazard: true },
   xichou: { rent: 12, hospitals: 0, airport: false, rail: false, seismic: 0, typhoon: false, geoHazard: true },
   maguan: { rent: 13, hospitals: 0, airport: false, rail: false, seismic: 0, typhoon: false, geoHazard: true },
+
+  // —— 河口(中越边境口岸县城)——
+  hekou: { rent: 13, hospitals: 0, airport: false, rail: true, seismic: 1, typhoon: false, geoHazard: true },
+
+  // —— 元谋 / 三亚 / 东方(避寒候选)——
+  yuanmou: { rent: 12, hospitals: 0, airport: false, rail: true, seismic: 1, typhoon: false, geoHazard: true },
+  sanya: { rent: 50, hospitals: 4, airport: true, rail: true, seismic: 0, typhoon: true, geoHazard: false },
+  dongfang: { rent: 20, hospitals: 0, airport: false, rail: true, seismic: 0, typhoon: true, geoHazard: false },
+
+  // —— 丽江 / 西宁 / 哈尔滨 / 大连 / 青岛(避暑候选)——
+  lijiang: { rent: 22, hospitals: 1, airport: true, rail: true, seismic: 2, typhoon: false, geoHazard: true },
+  xining: { rent: 22, hospitals: 4, airport: true, rail: true, seismic: 1, typhoon: false, geoHazard: false },
+  harbin: { rent: 24, hospitals: 4, airport: true, rail: true, seismic: 0, typhoon: false, geoHazard: false },
+  dalian: { rent: 32, hospitals: 4, airport: true, rail: true, seismic: 0, typhoon: false, geoHazard: false },
+  qingdao: { rent: 35, hospitals: 4, airport: true, rail: true, seismic: 0, typhoon: true, geoHazard: false },
 };
 
 /**
@@ -205,6 +220,15 @@ export const URBAN: Record<CityId, CityScale> = {
   guangnan: { pop: 21, area: 24 },
   xichou: { pop: 6, area: 6 },
   maguan: { pop: 12, area: 13 },
+  hekou: { pop: 8, area: 9 },
+  yuanmou: { pop: 21, area: 18 },
+  sanya: { pop: 100, area: 52 },
+  dongfang: { pop: 45, area: 23 },
+  lijiang: { pop: 39, area: 60 },
+  xining: { pop: 90, area: 76 },
+  harbin: { pop: 510, area: 110 },
+  dalian: { pop: 230, area: 132 },
+  qingdao: { pop: 340, area: 112 },
 };
 
 export const ARCHIVES: Record<CityId, CityArchive> = {
@@ -616,5 +640,59 @@ export const ARCHIVES: Record<CityId, CityArchive> = {
     transport: "无机场与铁路,距文山约 50 km,以公路为主;近都龙口岸。",
     cost: "低,城区房租约 12–14 元/㎡·月。",
     hazard: "海拔约 720 m,是六城中最低,夏季闷热多雨、冬季温暖,无高原反应;全域无地震带,但马关—麻栗坡西部为地质灾害高风险区。",
+  },
+  hekou: {
+    medical: "县人民医院为二甲、县中医医院为二乙,无三级医院;重症多转蒙自州医院或昆明。",
+    transport: "蒙河铁路终点,有动车经蒙自直达昆明;昆河铁路(滇越铁路)与中越铁路大桥通越南老街,为国家级口岸;无民航机场,长途出行以铁路为主。",
+    cost: "低,城区房租约 12–14 元/㎡·月,边境口岸县城物价不高。",
+    hazard: "海拔约 140 m,北回归线以南,冬季全省最暖、无霜冻;夏季炎热潮湿、雨季集中在 5–10 月,红河河谷汛期需防洪水与滑坡。",
+  },
+  yuanmou: {
+    medical: "县人民医院为二甲、县中医医院为二乙,无三级医院;重症多转楚雄州医院或昆明。",
+    transport: "成昆铁路元谋站有普速列车通昆明、攀枝花;无民航机场,长途出行以铁路和高速为主,距昆明约 180 km。",
+    cost: "低,城区房租约 11–14 元/㎡·月,物价不高。",
+    hazard: "海拔约 1200 m,干热河谷,冬季干暖少雨但冬春风大,夏季 6–9 月集中降水;土林与河谷边坡在汛期有滑坡、泥石流风险,处地震活跃带。",
+  },
+  sanya: {
+    medical: "三亚市人民医院、三亚中心医院等三甲医院,专科较全;疑难重症可转海口或广州。",
+    transport: "凤凰国际机场航线密集,环岛高铁三亚站通海口、东方;市区公交与网约车便利。",
+    cost: "高,旅游城市房租约 45–55 元/㎡·月,海鲜与旅游消费明显偏高。",
+    hazard: "海拔近海平面,无高原反应;全年无霜冻,但湿度偏高、夏秋台风频繁,滨海低洼地带需防风暴潮与内涝。",
+  },
+  dongfang: {
+    medical: "东方市人民医院为二甲,无三甲医院;重症多转三亚或海口。",
+    transport: "环岛高铁东方站通三亚、海口,高速可达;无民航机场,长途出行需到三亚凤凰或海口美兰。",
+    cost: "中低,城区房租约 18–22 元/㎡·月,低于三亚。",
+    hazard: "海拔近海平面,无高原反应;冬季在海南中相对干爽,但夏秋仍受台风影响,西部沿海工业和风沙需留意。",
+  },
+  lijiang: {
+    medical: "市人民医院为三甲,另有市中医医院等;重症可转昆明或成都。",
+    transport: "三义国际机场航线较多,大丽铁路经昆明通全国;古城与景区以公路、包车为主。",
+    cost: "中,城区房租约 20–25 元/㎡·月,旅游旺季物价上浮。",
+    hazard: "海拔约 2400 m,部分人有轻度高原反应;夏季凉爽但 6–9 月雨季集中、山路易滑坡;1996 年曾发生 7 级地震,抗震设防 8 度。",
+  },
+  xining: {
+    medical: "青海省人民医院、青海大学附属医院等三甲医院集中,是青藏地区医疗高地。",
+    transport: "曹家堡国际机场通全国,兰青/青藏铁路枢纽,高铁直达兰州、西安。",
+    cost: "中,城区房租约 20–25 元/㎡·月,低于东部省会。",
+    hazard: "海拔约 2260 m,初到者可能有高原反应;冬季漫长严寒、霜冻日多;处地震活跃带但设防规范,地质灾害风险较低。",
+  },
+  harbin: {
+    medical: "哈尔滨医科大学附属医院、省医院等多家三甲,医疗资源在东北位居前列。",
+    transport: "太平国际机场航线密集,哈大高铁通沈阳、大连,铁路网发达。",
+    cost: "中,城区房租约 22–26 元/㎡·月,低于一线城市。",
+    hazard: "海拔约 120 m,无高原反应;夏季短促凉爽,冬季漫长严寒(1 月均温 -18℃);冬季供暖季 PM2.5 偏高,呼吸道敏感者需注意。",
+  },
+  dalian: {
+    medical: "大连医科大学附属第一医院、市中心医院等多家三甲,医疗资源较好。",
+    transport: "周水子国际机场航线密集,哈大高铁通沈阳、哈尔滨,市内地铁便利。",
+    cost: "较高,城区房租约 30–35 元/㎡·月,海滨城市物价偏高。",
+    hazard: "海拔近海平面,无高原反应;夏季海风调节但 7–8 月湿度骤升;冬季海风寒冷,无台风直击与重大地质灾害。",
+  },
+  qingdao: {
+    medical: "青大附院、市立医院等多家三甲,医疗资源在山东领先。",
+    transport: "胶东国际机场航线密集,胶济高铁通济南、北京,市内地铁便利。",
+    cost: "较高,城区房租约 33–38 元/㎡·月,海滨旅游城市物价偏高。",
+    hazard: "海拔近海平面,无高原反应;7–8 月闷热多雨、高温日明显,偶受台风外围影响;冬季湿冷,地质灾害风险低。",
   },
 };

@@ -5,6 +5,7 @@
 "use client";
 
 import { useEffect } from "react";
+import { CLIMATES } from "@/lib/climate/cities";
 
 export function MethodDialog({ open, onClose }: { open: boolean; onClose: () => void }) {
   useEffect(() => {
@@ -84,7 +85,7 @@ export function MethodDialog({ open, onClose }: { open: boolean; onClose: () => 
 
         <h3 className={h}>已知限制</h3>
         <p className={p}>
-          站点只有 68 座城市、且集中在市区代表点,叠加 DEM 平滑,小尺度山脊与谷地(尤其干热河谷)的数值是估计而非实测;城市档案为人工整理;所有内容仅作选城参考,不构成任何决策依据。
+          站点只有 {CLIMATES.length} 座城市、且集中在市区代表点,叠加 DEM 平滑,小尺度山脊与谷地(尤其干热河谷)的数值是估计而非实测;城市档案为人工整理;所有内容仅作选城参考,不构成任何决策依据。
         </p>
       </div>
     </div>

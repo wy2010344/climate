@@ -71,7 +71,16 @@ export type CityId =
   | "qiubei"
   | "guangnan"
   | "xichou"
-  | "maguan";
+  | "maguan"
+  | "hekou"
+  | "yuanmou"
+  | "sanya"
+  | "dongfang"
+  | "lijiang"
+  | "xining"
+  | "harbin"
+  | "dalian"
+  | "qingdao";
 
 /** 单个自然月的气温均值(单位 ℃)。 */
 export interface MonthlyTemp {
