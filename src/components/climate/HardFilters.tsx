@@ -54,7 +54,7 @@ export function HardFiltersPanel({
               onClick={() => onChange({ ...value, [c.key]: !on })}
               className={cn(
                 "rounded-full border px-2 py-0.5 text-[10.5px] transition-colors",
-                on ? "border-transparent bg-ink text-white" : "border-line text-muted hover:text-ink",
+                on ? "border-transparent bg-foreground text-background" : "border-line text-muted hover:text-ink",
               )}
             >
               {c.label}

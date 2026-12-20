@@ -19,41 +19,11 @@ const INNER_W = W - PAD.l - PAD.r;
 const INNER_H = H - PAD.t - PAD.b;
 const SLOT = INNER_W / 12;
 
-/** 折线分类配色:按选中顺序取色,保证同屏城市可区分(数据可视化配色,非 UI 语义色)。 */
-export const LINE_COLORS = [
-  "#1f6c9f",
-  "#9a5411",
-  "#9f2f2d",
-  "#956400",
-  "#2f7d4f",
-  "#6b4fa0",
-  "#b0522f",
-  "#2b8a8a",
-  "#8a3f7a",
-  "#4a5f2f",
-  "#a34d6b",
-  "#3a6ea5",
-  "#7a6a2f",
-  "#5a4a8a",
-  "#2e7d6b",
-  "#5f7fbf",
-  "#bf7a2f",
-  "#7f4f7f",
-  "#4f6f8f",
-  "#8f6f2f",
-  "#2f8f6f",
-  "#8f3f2f",
-  "#5f5faf",
-  "#af8f2f",
-  "#3f8f2f",
-  "#9f2f6f",
-  "#2f7f8f",
-  "#6f2f2f",
-  "#4f9f5f",
-  "#6f4f2f",
-  "#7f2f9f",
-  "#2f4f5f",
-];
+/**
+ * 折线分类配色:按选中顺序循环取色(数据可视化配色,非 UI 语义色)。
+ * 用 CSS 变量,日间/夜间各有一套亮度合适的同色相调色板,主题切换时无需重渲染图表。
+ */
+export const LINE_COLORS = Array.from({ length: 32 }, (_, i) => `var(--chart-${(i % 8) + 1})`);
 
 export type Metric = "max" | "mean" | "min" | "hum";
 

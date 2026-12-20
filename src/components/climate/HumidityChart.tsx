@@ -135,9 +135,9 @@ export function HumidityChart({
             key={i}
             points={toPath(rows)}
             fill="none"
-            stroke="var(--color-line-strong)"
+            stroke="var(--chart-ref)"
             strokeWidth={1.1}
-            opacity={0.5}
+            opacity={0.55}
           />
         ))}
 

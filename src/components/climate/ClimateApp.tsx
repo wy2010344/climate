@@ -16,7 +16,7 @@
 
 import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { dynamic } from "@/lib/dynamic";
-import { Check, List, ShareNetwork } from "@phosphor-icons/react/dist/ssr";
+import { Check, List, Monitor, Moon, ShareNetwork, Sun } from "@phosphor-icons/react/dist/ssr";
 import { CLIMATES, climateOf } from "@/lib/climate/cities";
 import { ARCHIVES, ARCHIVE_FIELDS } from "@/lib/climate/archive";
 import {
@@ -32,6 +32,7 @@ import { monthSequence, reorderByMonth } from "@/lib/climate/month";
 import { DEFAULT_WEIGHTS, scoreAll, scoreOf, type ComfortWeights, type DimKey } from "@/lib/climate/score";
 import { parseUrlState, serializeUrlState, type CompareMetric, type RankMode, type ViewMode } from "@/lib/climate/urlState";
 import type { CityId, MonthlyTemp } from "@/lib/climate/types";
+import { setTheme, useThemeMode, type ThemeMode } from "@/lib/theme";
 import { Toggle, cn } from "@/components/ui";
 import { TempBandChart } from "./TempBandChart";
 import { HumidityChart } from "./HumidityChart";
@@ -42,6 +43,9 @@ import { ScaleView } from "./ScaleView";
 import { MethodDialog } from "./MethodDialog";
 import { CompareChart, LINE_COLORS, type CompareSeries, type Metric } from "./CompareChart";
 import type { MapPoint } from "./atlasShared";
+
+const THEME_LABEL: Record<ThemeMode, string> = { auto: "跟随系统", light: "日间", dark: "夜间" };
+const NEXT_THEME: Record<ThemeMode, ThemeMode> = { auto: "light", light: "dark", dark: "auto" };
 
 /** 图册数据量较大(每省等值线分别预生成),按需加载,不拖慢首屏。 */
 const Atlas = dynamic(() => import("./Atlas").then((m) => m.Atlas), {
@@ -199,6 +203,8 @@ export function ClimateApp() {
   /** 硬条件:推荐页与城市抽屉共用同一份,一票否决。 */
   const [hardFilters, setHardFilters] = useState<HardFilters>(NO_HARD_FILTERS);
   const [methodOpen, setMethodOpen] = useState(false);
+  /** 外观:跟随系统 / 日间 / 夜间,全站同一份状态。 */
+  const theme = useThemeMode();
   const [shareNote, setShareNote] = useState<string | null>(null);
   const shareTimer = useRef<number | null>(null);
 
@@ -398,6 +404,15 @@ export function ClimateApp() {
         >
           <ShareNetwork size={17} />
         </button>
+        <button
+          type="button"
+          aria-label={`外观:${THEME_LABEL[theme]},点击切换`}
+          title={`外观:${THEME_LABEL[theme]}(点击切换)`}
+          onClick={() => setTheme(NEXT_THEME[theme])}
+          className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-line text-ink"
+        >
+          {theme === "auto" ? <Monitor size={17} /> : theme === "light" ? <Sun size={17} /> : <Moon size={17} />}
+        </button>
       </div>
 
       {/* 宽屏左侧:视图切换 + 城市列表;窄屏作为抽屉 */}
@@ -434,6 +449,18 @@ export function ClimateApp() {
             </div>
           </div>
           <p className="mt-0.5 text-[11px] text-faint">{CLIMATES.length} 城 · 1995–2024 共 30 年逐月均值</p>
+          <div className="mt-2 flex items-center gap-1.5">
+            <span className="shrink-0 text-[10px] text-faint">外观</span>
+            <Segmented<ThemeMode>
+              value={theme}
+              onChange={setTheme}
+              options={[
+                { v: "auto", label: "跟随系统" },
+                { v: "light", label: "日间" },
+                { v: "dark", label: "夜间" },
+              ]}
+            />
+          </div>
           <div className="mt-2">
             <Segmented<ViewMode>
               value={view}
@@ -486,7 +513,7 @@ export function ClimateApp() {
                 className={cn(
                   "shrink-0 rounded-full border px-2 py-0.5 text-[10.5px] transition-colors",
                   region === r
-                    ? "border-transparent bg-ink text-white"
+                    ? "border-transparent bg-foreground text-background"
                     : "border-line text-muted hover:text-ink",
                 )}
               >
@@ -518,7 +545,7 @@ export function ClimateApp() {
             <summary className="cursor-pointer select-none text-[10.5px] text-muted marker:text-faint">
               硬条件筛选
               {activeHardFilterCount(hardFilters) > 0 && (
-                <span className="ml-1 rounded-full bg-ink px-1.5 py-px font-mono text-[9.5px] text-white">
+                <span className="ml-1 rounded-full bg-foreground px-1.5 py-px font-mono text-[9.5px] text-background">
                   {activeHardFilterCount(hardFilters)}
                 </span>
               )}
@@ -566,7 +593,7 @@ export function ClimateApp() {
                     <span
                       className={cn(
                         "flex h-4 w-4 shrink-0 items-center justify-center rounded-[4px] border",
-                        active ? "border-transparent bg-ink text-white" : "border-line-strong",
+                        active ? "border-transparent bg-foreground text-background" : "border-line-strong",
                       )}
                     >
                       {active && <Check size={10} weight="bold" />}
@@ -598,7 +625,7 @@ export function ClimateApp() {
           type="button"
           aria-label="关闭城市列表"
           onClick={() => setDrawerOpen(false)}
-          className="fixed inset-0 z-30 bg-ink/40 md:hidden"
+          className="fixed inset-0 z-30 bg-black/40 md:hidden"
         />
       )}
 
@@ -771,7 +798,7 @@ export function ClimateApp() {
           role="status"
           aria-live="polite"
         >
-          <div className="rounded-full border border-line bg-ink px-3 py-1 text-[11.5px] text-white shadow-lg">
+          <div className="rounded-full border border-line bg-foreground px-3 py-1 text-[11.5px] text-background shadow-lg">
             {shareNote}
           </div>
         </div>

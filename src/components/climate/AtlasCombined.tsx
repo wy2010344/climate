@@ -17,14 +17,14 @@ import type { DimKey } from "@/lib/climate/score";
 import type { CityId } from "@/lib/climate/types";
 import { AtlasZoomControls, useAtlasZoom } from "./AtlasZoom";
 import {
-  C,
-  GROUP_COLOR,
   COMFORT_DIM,
   bandColorOf,
   isMajor,
   makeProject,
+  rasterFilter,
   scaleBarOf,
   segPath,
+  useAtlasColors,
   type MapPoint,
   type ProbeRead,
 } from "./atlasShared";
@@ -60,6 +60,9 @@ export function AtlasCombined({
   showElev: boolean;
   cityScores: Partial<Record<CityId, Partial<Record<DimKey, number>>>>;
 }) {
+  /** 与单省视图共用同一套明暗配色。 */
+  const { C, GROUP_COLOR, dark } = useAtlasColors();
+  const rasterStyle = rasterFilter(dark);
   const layout = useMemo(() => {
     const raw = mods.map((m) => {
       const k = BASE_S / m.PROJ.s;
@@ -293,6 +296,7 @@ export function AtlasCombined({
               height={f.m.VIEW.h}
               preserveAspectRatio="none"
               transform={`translate(${f.x} ${f.y}) scale(${f.k})`}
+              style={{ filter: rasterStyle }}
             />
           </g>
         ))}
@@ -524,7 +528,7 @@ export function AtlasCombined({
           <div className="mt-1.5">
             <div className="flex h-3 w-full overflow-hidden rounded-[2px]" style={{ border: `1px solid ${C.line}` }}>
               {bands.map((c, i) => (
-                <span key={i} className="flex-1" style={{ background: c }} />
+                <span key={i} className="flex-1" style={{ background: c, filter: rasterStyle }} />
               ))}
             </div>
             <div className="mt-0.5 flex justify-between font-mono text-[9px]" style={{ color: C.lineStrong }}>
@@ -556,7 +560,7 @@ export function AtlasCombined({
           <div className="mt-1.5">
             <div className="flex h-3 w-full overflow-hidden rounded-[2px]" style={{ border: `1px solid ${C.line}` }}>
               {frames[0]?.m.RELIEF_RAMP.map((s) => (
-                <span key={s.e} className="flex-1" style={{ background: s.color }} />
+                <span key={s.e} className="flex-1" style={{ background: s.color, filter: rasterStyle }} />
               ))}
             </div>
             <div className="mt-0.5 flex justify-between font-mono text-[9px]" style={{ color: C.lineStrong }}>

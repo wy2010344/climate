@@ -1,47 +1,118 @@
 @import "tailwindcss";
 
+/*
+ * 主题令牌: daytime 为默认值,夜间由 <html data-theme="dark"> 覆盖。
+ * data-theme 由 index.html 的内联脚本在首帧前写入(跟随系统 / 用户手动选择),
+ * 因此不会闪白;@theme inline 让 Tailwind 语义类直接引用这些变量。
+ */
+:root {
+  color-scheme: light;
+
+  --ink: #211f1b;
+  --ink-soft: #3a372f;
+  --muted: #76726a;
+  --faint: #9b978e;
+  --line: #e6e3db;
+  --line-strong: #d6d2c8;
+  --canvas: #f5f3ee;
+  --surface: #ffffff;
+  --surface-mute: #efede8;
+
+  --acc-blue-bg: #e1f3fe;
+  --acc-blue-fg: #1f6c9f;
+  --acc-yellow-bg: #fbf3db;
+  --acc-yellow-fg: #956400;
+  --acc-red-bg: #f9e3e4;
+  --acc-red-fg: #9f2f2d;
+  --acc-orange-bg: #f3e2d6;
+  --acc-orange-fg: #9a5411;
+  --acc-green-bg: #edf3ec;
+  --acc-green-fg: #346538;
+
+  --background: #f5f3ee;
+  --foreground: #211f1b;
+
+  /* 折线图线条:夜间用更亮的同色相,避免沉在深色背景里 */
+  --chart-1: #1f6c9f;
+  --chart-2: #9a5411;
+  --chart-3: #9f2f2d;
+  --chart-4: #956400;
+  --chart-5: #2f7d4f;
+  --chart-6: #6b4fa0;
+  --chart-7: #b0522f;
+  --chart-8: #2b8a8a;
+  /* 参考线:比网格线稍亮,夜间也能看见 */
+  --chart-ref: #a9a49a;
+
+  /* Next 版由 next/font 注入;Vite 下用系统等宽/无衬线字体兜底。 */
+  --font-geist-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+
+  --ink: #eceae4;
+  --ink-soft: #c9c5bc;
+  --muted: #a5a096;
+  --faint: #817d74;
+  --line: #35322d;
+  --line-strong: #49453e;
+  --canvas: #171614;
+  --surface: #201f1c;
+  --surface-mute: #2b2925;
+
+  --acc-blue-bg: #163244;
+  --acc-blue-fg: #8fcdf0;
+  --acc-yellow-bg: #3a3218;
+  --acc-yellow-fg: #e8c96d;
+  --acc-red-bg: #3c2224;
+  --acc-red-fg: #f09b9b;
+  --acc-orange-bg: #3d2a1e;
+  --acc-orange-fg: #f2b27c;
+  --acc-green-bg: #22352a;
+  --acc-green-fg: #96d3a6;
+
+  --background: #171614;
+  --foreground: #eceae4;
+
+  --chart-1: #6db6e8;
+  --chart-2: #e0a45c;
+  --chart-3: #ef7d78;
+  --chart-4: #e6cf65;
+  --chart-5: #71d3a1;
+  --chart-6: #bfa4f2;
+  --chart-7: #ef9a72;
+  --chart-8: #6fd8d8;
+  --chart-ref: #7b766c;
+}
+
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 
-  --color-ink: #211f1b;
-  --color-ink-soft: #3a372f;
-  --color-muted: #76726a;
-  --color-faint: #9b978e;
-  --color-line: #e6e3db;
-  --color-line-strong: #d6d2c8;
-  --color-canvas: #f5f3ee;
-  --color-surface: #ffffff;
-  --color-surface-mute: #efede8;
+  --color-ink: var(--ink);
+  --color-ink-soft: var(--ink-soft);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-canvas: var(--canvas);
+  --color-surface: var(--surface);
+  --color-surface-mute: var(--surface-mute);
 
-  /* muted pastel accents (semantic) */
-  --color-acc-blue-bg: #e1f3fe;
-  --color-acc-blue-fg: #1f6c9f;
-  --color-acc-yellow-bg: #fbf3db;
-  --color-acc-yellow-fg: #956400;
-  --color-acc-red-bg: #f9e3e4;
-  --color-acc-red-fg: #9f2f2d;
-  --color-acc-orange-bg: #f3e2d6;
-  --color-acc-orange-fg: #9a5411;
-  --color-acc-green-bg: #edf3ec;
-  --color-acc-green-fg: #346538;
-}
-
-:root {
-  --background: #f5f3ee;
-  --foreground: #211f1b;
-  /* Next 版由 next/font 注入;Vite 下用系统等宽/无衬线字体兜底。 */
-  --font-geist-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
-  --font-geist-mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #171614;
-    --foreground: #eceae4;
-  }
+  --color-acc-blue-bg: var(--acc-blue-bg);
+  --color-acc-blue-fg: var(--acc-blue-fg);
+  --color-acc-yellow-bg: var(--acc-yellow-bg);
+  --color-acc-yellow-fg: var(--acc-yellow-fg);
+  --color-acc-red-bg: var(--acc-red-bg);
+  --color-acc-red-fg: var(--acc-red-fg);
+  --color-acc-orange-bg: var(--acc-orange-bg);
+  --color-acc-orange-fg: var(--acc-orange-fg);
+  --color-acc-green-bg: var(--acc-green-bg);
+  --color-acc-green-fg: var(--acc-green-fg);
 }
 
 body {
@@ -69,20 +140,18 @@ body {
   contain-intrinsic-size: auto 40px;
 }
 
-/* diff word-level marks */
+/* diff word-level marks(仅遗留样式,本应用不使用) */
 .dirdiff-ins {
   background: #d8ecdb;
 }
 .dirdiff-del {
   background: #f6d7d9;
 }
-@media (prefers-color-scheme: dark) {
-  .dirdiff-ins {
-    background: #24472a;
-  }
-  .dirdiff-del {
-    background: #552d2f;
-  }
+:root[data-theme="dark"] .dirdiff-ins {
+  background: #24472a;
+}
+:root[data-theme="dark"] .dirdiff-del {
+  background: #552d2f;
 }
 
 /* —— 移动端安全区(iPhone 刘海 / 底部指示条,配合 viewport-fit=cover) —— */

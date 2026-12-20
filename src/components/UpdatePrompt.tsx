@@ -43,7 +43,7 @@ export function UpdatePrompt() {
               <button
                 type="button"
                 onClick={() => void updateServiceWorker(true)}
-                className="rounded-md bg-ink px-2.5 py-1 text-[11.5px] font-medium text-white"
+                className="rounded-md bg-foreground px-2.5 py-1 text-[11.5px] font-medium text-background"
               >
                 立即更新
               </button>

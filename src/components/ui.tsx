@@ -52,10 +52,10 @@ export function Button({
   ...rest
 }: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: ButtonVariant; loading?: boolean }) {
   const styles: Record<ButtonVariant, string> = {
-    primary: "bg-ink text-white hover:bg-ink-soft active:scale-[0.98] disabled:bg-ink/50",
+    primary: "bg-foreground text-background hover:bg-foreground/85 active:scale-[0.98] disabled:bg-foreground/50",
     subtle: "border border-line-strong bg-surface text-ink hover:border-faint hover:bg-surface-mute active:scale-[0.98] disabled:opacity-50",
     ghost: "text-muted hover:bg-surface-mute hover:text-ink disabled:opacity-50",
-    danger: "bg-acc-red-fg text-white hover:opacity-90 active:scale-[0.98] disabled:opacity-50",
+    danger: "bg-acc-red-fg text-background hover:opacity-90 active:scale-[0.98] disabled:opacity-50",
   };
   return (
     <button
@@ -151,10 +151,15 @@ export function Toggle({
       <span
         className={cn(
           "mt-0.5 flex h-4.5 w-8 shrink-0 items-center rounded-full p-0.5 transition-colors",
-          checked ? "bg-ink" : "bg-line-strong",
+          checked ? "bg-foreground" : "bg-line-strong",
         )}
       >
-        <span className={cn("h-3.5 w-3.5 rounded-full bg-white transition-transform", checked && "translate-x-3.5")} />
+        <span
+          className={cn(
+            "h-3.5 w-3.5 rounded-full transition-transform",
+            checked ? "translate-x-3.5 bg-background" : "bg-white",
+          )}
+        />
       </span>
       <span>
         <span className="block text-[13px] font-medium text-ink">{label}</span>
@@ -181,10 +186,10 @@ export function ProgressBar({ value, className }: { value: number | null; classN
   return (
     <div className={cn("h-1 w-full overflow-hidden rounded-full bg-line", className)}>
       {value === null ? (
-        <div className="dirdiff-bar-indeterminate h-full w-2/5 rounded-full bg-ink/70" />
+        <div className="dirdiff-bar-indeterminate h-full w-2/5 rounded-full bg-foreground/70" />
       ) : (
         <div
-          className="h-full rounded-full bg-ink/70 transition-[width] duration-300"
+          className="h-full rounded-full bg-foreground/70 transition-[width] duration-300"
           style={{ width: `${Math.round(Math.min(100, Math.max(0, value)))}%` }}
         />
       )}
@@ -225,7 +230,7 @@ export function Modal({
   if (!open) return null;
   return (
     <div className={cn("fixed inset-0 z-50 flex items-center justify-center", !fullscreen && "p-4 sm:p-8")}>
-      <div className="absolute inset-0 bg-ink/35 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
+      <div className="absolute inset-0 bg-black/35 backdrop-blur-[2px]" onClick={onClose} aria-hidden />
       <div
         role="dialog"
         aria-modal="true"

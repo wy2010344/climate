@@ -583,7 +583,7 @@ export function RankView({
                         onClick={() => updatePeriod(p.period)}
                         className={cn(
                           "rounded-full border px-2.5 py-0.5 text-[11px] transition-colors",
-                          on ? "border-transparent bg-ink text-white" : "border-line text-muted hover:text-ink",
+                          on ? "border-transparent bg-foreground text-background" : "border-line text-muted hover:text-ink",
                         )}
                       >
                         {p.label}

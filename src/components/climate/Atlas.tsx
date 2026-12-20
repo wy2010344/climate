@@ -24,17 +24,17 @@ import type { CityId } from "@/lib/climate/types";
 import { AtlasCombined } from "./AtlasCombined";
 import { AtlasZoomControls, useAtlasZoom } from "./AtlasZoom";
 import {
-  C,
   COMFORT_DIM,
   DIM_FIELD,
   GROUPS,
-  GROUP_COLOR,
   anchorOf,
   bandColorOf,
   isMajor,
   makeProject,
+  rasterFilter,
   scaleBarOf,
   segPath,
+  useAtlasColors,
   type MapPoint,
   type ProbeRead,
 } from "./atlasShared";
@@ -53,6 +53,9 @@ export function Atlas({
   dim: DimKey;
   onDim: (d: DimKey) => void;
 }) {
+  /** 当前明暗主题下的图册配色与专题色。 */
+  const { C, GROUP_COLOR, dark } = useAtlasColors();
+  const rasterStyle = rasterFilter(dark);
   /** 视图模式:六省拼合,或聚焦某省。默认拼合,方便横向比较。 */
   const [mode, setMode] = useState<"all" | AtlasProvince>("all");
   /** 已加载的单省数据;与当前模式不一致时视为加载中,避免短暂串图。 */
@@ -405,7 +408,7 @@ export function Atlas({
             width={view.w}
             height={view.h}
             preserveAspectRatio="none"
-            style={{ opacity: 0.15, filter: "grayscale(0.7)" }}
+            style={{ opacity: 0.15, filter: rasterStyle ? `grayscale(0.7) ${rasterStyle}` : "grayscale(0.7)" }}
           />
 
           {/* 省内:地势层用晕渲底图,其余专题用分层设色图 */}
@@ -417,6 +420,7 @@ export function Atlas({
               width={view.w}
               height={view.h}
               preserveAspectRatio="none"
+              style={{ filter: rasterStyle }}
             />
           </g>
 
@@ -604,7 +608,7 @@ export function Atlas({
             <div className="mt-1.5">
               <div className="flex h-3 w-full overflow-hidden rounded-[2px]" style={{ border: `1px solid ${C.line}` }}>
                 {bandColors.map((c, i) => (
-                  <span key={i} className="flex-1" style={{ background: c }} />
+                  <span key={i} className="flex-1" style={{ background: c, filter: rasterStyle }} />
                 ))}
               </div>
               <div className="relative mt-1 h-3">
@@ -646,7 +650,7 @@ export function Atlas({
             <div className="mt-1.5">
               <div className="flex h-3 w-full overflow-hidden rounded-[2px]" style={{ border: `1px solid ${C.line}` }}>
                 {atlas.RELIEF_RAMP.map((s) => (
-                  <span key={s.e} className="flex-1" style={{ background: s.color }} />
+                  <span key={s.e} className="flex-1" style={{ background: s.color, filter: rasterStyle }} />
                 ))}
               </div>
               <div className="mt-0.5 flex justify-between font-mono text-[9px]" style={{ color: C.lineStrong }}>

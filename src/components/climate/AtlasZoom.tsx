@@ -17,7 +17,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent, type RefObject } from "react";
-import { C } from "./atlasShared";
+import { useAtlasColors } from "./atlasShared";
 
 export interface ZoomTransform {
   k: number;
@@ -290,6 +290,7 @@ export function AtlasZoomControls({
   onZoomOut: () => void;
   onReset: () => void;
 }) {
+  const { C } = useAtlasColors();
   const atMin = zoom.k <= ZOOM_MIN + 1e-6;
   const atMax = zoom.k >= ZOOM_MAX - 1e-6;
   const btn = "flex h-7 w-7 items-center justify-center text-[15px] leading-none transition-colors disabled:opacity-35";

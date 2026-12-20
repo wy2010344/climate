@@ -92,7 +92,7 @@ export function TempBandChart({
             高低温差区间
           </span>
           <span className="flex items-center gap-1">
-            <span className="inline-block h-0.5 w-3.5 bg-ink" />
+            <span className="inline-block h-0.5 w-3.5 bg-foreground" />
             月均温
           </span>
           {reference.length > 0 && (
@@ -138,9 +138,9 @@ export function TempBandChart({
             key={i}
             points={toPath(ms)}
             fill="none"
-            stroke="var(--color-line-strong)"
+            stroke="var(--chart-ref)"
             strokeWidth={1.1}
-            opacity={0.5}
+            opacity={0.55}
           />
         ))}
 

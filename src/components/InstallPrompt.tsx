@@ -107,7 +107,7 @@ export function InstallPrompt() {
           <button
             type="button"
             onClick={() => void install()}
-            className="shrink-0 rounded-md bg-ink px-2.5 py-1 text-[11.5px] font-medium text-white"
+            className="shrink-0 rounded-md bg-foreground px-2.5 py-1 text-[11.5px] font-medium text-background"
           >
             安装
           </button>

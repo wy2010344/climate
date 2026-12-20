@@ -24,7 +24,7 @@ export function MethodDialog({ open, onClose }: { open: boolean; onClose: () => 
 
   return (
     <div className="fixed inset-0 z-50 flex items-end justify-center sm:items-center">
-      <button type="button" aria-label="关闭说明" onClick={onClose} className="absolute inset-0 bg-ink/40" />
+      <button type="button" aria-label="关闭说明" onClick={onClose} className="absolute inset-0 bg-black/40" />
       <div
         role="dialog"
         aria-modal="true"
