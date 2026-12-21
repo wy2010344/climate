@@ -64,6 +64,22 @@ export function MethodDialog({ open, onClose }: { open: boolean; onClose: () => 
           气温是 1995–2024 的 30 年气候态,湿度与环境量是 2023–2025 的 3 年近期值。界面里气温与湿度分开配色、分开坐标轴、分别标注,任何“综合分”都只在同一套口径内计算。
         </p>
 
+        <h3 className={h}>变化趋势与年际波动</h3>
+        <p className={p}>
+          单城页与推荐详情里的「变化与波动」是独立口径:NASA POWER 再分析格点(0.5°)1995–2024 逐日气温。「近 10 年较 30 年」= 2015–2024 年均温 − 1995–2024 年均温;「趋势」= 30 个年均温对年份的最小二乘斜率(℃/10 年,附标准误);「年际波动」= 30 个年均温的标准差(1σ);另列最暖 / 最冷年。
+          它只描述变化、不参与宜居评分:城市间的趋势差异多在噪声内,年际波动又远大于趋势,拿它排序会制造虚假精确;也不做未来外推。极端日数不取自该格点(地形误差会被放大),用同一 ERA5 近 3 年数据在「逐月环境」表单列 ≥30℃ 日与 ≤0℃ 日。
+        </p>
+
+        <h3 className={h}>极端体感（站点日值）</h3>
+        <p className={p}>
+          单城页与推荐详情里的「极端体感」另用一套数据:NOAA GSOD 逐日站点观测(1995–2024),含日最高 / 最低温、日均露点与风速,每城匹配最近的中国大陆站。
+          按距离与站城海拔差分四级(<b className="font-medium text-ink">市区站</b> ≤30 km 且高差 ≤300 m、近郊站 ≤50 km、参考站 ≤80 km、偏远参考站 &gt;80 km),高差按 6.5℃/km 订正气温、2℃/km 订正露点;年缺测超过 35 天或稳健离群年份剔除。
+          <br />
+          体感:白天热指数用 Rothfusz 公式,以当日最高温 + 日均露点算相对湿度(日均露点配午后高温,数值通常略偏高、偏保守);夜间热夜用当日最低温同法;风寒用最低温 + 风速。
+          重现期为年极值 Gumbel 拟合的 2 / 5 / 10 / 20 年一遇水平。ENSO 相位按 NOAA CPC ONI 的夏季 JJA / 冬季 DJF ±0.5 分组,样本仅 4–5 个夏季,只作历史倾向参考。
+          它不参与评分、不做逐日预报;参考站 / 偏远站与有效年份不足 20 年的城市会在面板里明确提示,硬条件筛选时也会被排除。
+        </p>
+
         <h3 className={h}>宜居度怎么算</h3>
         <p className={p}>
           每座城市先按气温、湿度、雨日、日照、大风与水热匹配算气候分,再按当前权重合成物价、安全、便利、院落、种植、集市等维度,得到 0–100 分。图册的连续面不是给城市着色,而是把气象要素插值到栅格后,
@@ -80,12 +96,12 @@ export function MethodDialog({ open, onClose }: { open: boolean; onClose: () => 
         <h3 className={h}>复现命令</h3>
         <p className={p}>
           <code className={code}>pnpm build:atlas</code> 重新生成六省图册资源; <code className={code}>pnpm verify:atlas</code> 校验宜居度面与评分模型一致;
-          <code className={code}>node scripts/fetch-city-data.mjs &lt;cityId&gt; &lt;lat&gt; &lt;lon&gt;</code> 新增城市时抓取数据。
+          <code className={code}>node scripts/fetch-city-data.mjs &lt;cityId&gt; &lt;lat&gt; &lt;lon&gt;</code> 新增城市时抓取数据;<code className={code}>node --experimental-strip-types --import ./scripts/ts-register.mjs scripts/fetch-extremes.mjs</code> 重算极端体感。
         </p>
 
         <h3 className={h}>已知限制</h3>
         <p className={p}>
-          站点只有 {CLIMATES.length} 座城市、且集中在市区代表点,叠加 DEM 平滑,小尺度山脊与谷地(尤其干热河谷)的数值是估计而非实测;城市档案为人工整理;所有内容仅作选城参考,不构成任何决策依据。
+          站点只有 {CLIMATES.length} 座城市、且集中在市区代表点,叠加 DEM 平滑,小尺度山脊与谷地(尤其干热河谷)的数值是估计而非实测;极端体感的面板依赖最近的气象站,约四分之一城市(多为云南县市)站点在 50 km 外或海拔差过大,已标为参考站 / 偏远参考站,其数值只能粗估;城市档案为人工整理;所有内容仅作选城参考,不构成任何决策依据。
         </p>
       </div>
     </div>

@@ -1,10 +1,19 @@
 /**
- * 硬条件筛选面板:一票否决条件(机场 / 铁路 / 三级医院 / 无台风 / 非高地震区 / 无地灾 / 租金上限 / 海拔上限)。
+ * 硬条件筛选面板:一票否决条件(机场 / 铁路 / 三级医院 / 无台风 / 非高地震区 / 无地灾 /
+ * 租金上限 / 海拔上限 / 极端体感阈值)。
  * 推荐榜单与城市抽屉共用同一组件与状态。
  */
 "use client";
 
-import { NO_HARD_FILTERS, RENT_LIMITS, ELEVATION_LIMITS, type HardFilters } from "@/lib/climate/filters";
+import {
+  NO_HARD_FILTERS,
+  RENT_LIMITS,
+  ELEVATION_LIMITS,
+  HOT38_LIMITS,
+  HOT_NIGHTS_LIMITS,
+  WC_MIN_LIMITS,
+  type HardFilters,
+} from "@/lib/climate/filters";
 import { cn } from "@/components/ui";
 
 const CHIPS: Array<{
@@ -19,6 +28,9 @@ const CHIPS: Array<{
   { key: "lowSeismic", label: "非高地震区", title: "排除地震活跃度高的城市" },
   { key: "noGeoHazard", label: "无地灾风险", title: "无明显滑坡 / 泥石流 / 岩溶地灾风险" },
 ];
+
+const selectCls =
+  "rounded-md border border-line bg-surface px-1 py-0.5 text-[10.5px] text-ink outline-none focus:border-line-strong";
 
 export function HardFiltersPanel({
   value,
@@ -38,7 +50,14 @@ export function HardFiltersPanel({
     value.noGeoHazard,
     value.maxRent != null,
     value.maxElevation != null,
+    value.maxHot38Days != null,
+    value.maxHotNights != null,
+    value.minWcMin != null,
   ].filter(Boolean).length;
+
+  const extremeActive = value.maxHot38Days != null || value.maxHotNights != null || value.minWcMin != null;
+  const extremeHint =
+    "极端体感阈值(1995–2024 GSOD 站点):仅对市区站 / 近郊站且有效年份 ≥20 年的城市生效,其余城市会被一并筛掉";
 
   return (
     <div className={cn("space-y-1.5", className)}>
@@ -68,7 +87,7 @@ export function HardFiltersPanel({
           <select
             value={value.maxRent ?? ""}
             onChange={(e) => onChange({ ...value, maxRent: e.target.value ? Number(e.target.value) : null })}
-            className="rounded-md border border-line bg-surface px-1 py-0.5 text-[10.5px] text-ink outline-none focus:border-line-strong"
+            className={selectCls}
           >
             <option value="">不限</option>
             {RENT_LIMITS.map((v) => (
@@ -85,12 +104,62 @@ export function HardFiltersPanel({
             onChange={(e) =>
               onChange({ ...value, maxElevation: e.target.value ? Number(e.target.value) : null })
             }
-            className="rounded-md border border-line bg-surface px-1 py-0.5 text-[10.5px] text-ink outline-none focus:border-line-strong"
+            className={selectCls}
           >
             <option value="">不限</option>
             {ELEVATION_LIMITS.map((v) => (
               <option key={v} value={v}>
                 {v} m
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-1" title={`${extremeHint}。体感≥38℃ 指日最高体感(热指数)`}>
+          热天 ≤
+          <select
+            value={value.maxHot38Days ?? ""}
+            onChange={(e) =>
+              onChange({ ...value, maxHot38Days: e.target.value ? Number(e.target.value) : null })
+            }
+            className={selectCls}
+          >
+            <option value="">不限</option>
+            {HOT38_LIMITS.map((v) => (
+              <option key={v} value={v}>
+                {v} 天/年
+              </option>
+            ))}
+          </select>
+          <span className="text-[9.5px]">(体感≥38℃)</span>
+        </label>
+        <label className="flex items-center gap-1" title={`${extremeHint}。热夜 = 夜间体感(最低温+湿度算热指数)≥28℃`}>
+          热夜 ≤
+          <select
+            value={value.maxHotNights ?? ""}
+            onChange={(e) =>
+              onChange({ ...value, maxHotNights: e.target.value ? Number(e.target.value) : null })
+            }
+            className={selectCls}
+          >
+            <option value="">不限</option>
+            {HOT_NIGHTS_LIMITS.map((v) => (
+              <option key={v} value={v}>
+                {v} 晚/年
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex items-center gap-1" title={`${extremeHint}。30 年最低风寒体感不能低于该值`}>
+          最低风寒 ≥
+          <select
+            value={value.minWcMin ?? ""}
+            onChange={(e) => onChange({ ...value, minWcMin: e.target.value ? Number(e.target.value) : null })}
+            className={selectCls}
+          >
+            <option value="">不限</option>
+            {WC_MIN_LIMITS.map((v) => (
+              <option key={v} value={v}>
+                {v} ℃
               </option>
             ))}
           </select>
@@ -105,6 +174,11 @@ export function HardFiltersPanel({
           </button>
         )}
       </div>
+      {extremeActive && (
+        <p className="text-[10px] leading-relaxed text-faint">
+          极端体感阈值只保留「市区站 / 近郊站且有效年份 ≥20 年」的城市；参考站与远端站（多为云南县市）不参与这组筛选。
+        </p>
+      )}
     </div>
   );
 }

@@ -37,7 +37,10 @@ import type { CityId } from "@/lib/climate/types";
 import type { RankMode } from "@/lib/climate/urlState";
 import { cn } from "@/components/ui";
 import { ComfortCalendar } from "./ComfortCalendar";
+import { TrendPanel } from "./TrendPanel";
+import { ExtremesPanel } from "./ExtremesPanel";
 import { HardFiltersPanel } from "./HardFilters";
+import { TREND_BASE, TREND_RECENT, TRENDS } from "@/lib/climate/trends";
 
 /** 旅居时段:从 start 月起连续 span 个月(可跨年)。span=12 视同全年。 */
 interface Period {
@@ -314,6 +317,8 @@ function Detail({
           })}
         </div>
       </div>
+      <TrendPanel id={id} />
+      <ExtremesPanel id={id} />
       <ComfortCalendar score={score} highlight={windowMonths ?? undefined} />
 
       {/* 院落与邻里无法用公开数据打分,只给一份实地核验清单,避免分数制造虚假精确感。 */}
@@ -784,6 +789,13 @@ export function RankView({
                                 <span className="rounded bg-surface-mute px-1.5 py-px text-[9.5px] text-muted">{c.rainTag}</span>
                                 <span className="rounded bg-surface-mute px-1.5 py-px text-[9.5px] text-muted" title="全年最差月">
                                   最差 {worstMonth} 月 {worstScore.toFixed(0)}
+                                </span>
+                                <span
+                                  className="rounded bg-surface-mute px-1.5 py-px text-[9.5px] text-muted"
+                                  title={`近 10 年(${TREND_RECENT})年均温较 30 年(${TREND_BASE})均值的偏差(NASA POWER 再分析)`}
+                                >
+                                  近10年 {TRENDS[c.id].delta10 >= 0 ? "+" : "−"}
+                                  {Math.abs(TRENDS[c.id].delta10).toFixed(1)}°
                                 </span>
                               </div>
                             </div>

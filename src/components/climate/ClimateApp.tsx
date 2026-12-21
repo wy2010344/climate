@@ -39,6 +39,8 @@ import { HumidityChart } from "./HumidityChart";
 import { ComfortCalendar } from "./ComfortCalendar";
 import { HardFiltersPanel } from "./HardFilters";
 import { RankView } from "./RankView";
+import { TrendPanel } from "./TrendPanel";
+import { ExtremesPanel } from "./ExtremesPanel";
 import { ScaleView } from "./ScaleView";
 import { MethodDialog } from "./MethodDialog";
 import { CompareChart, LINE_COLORS, type CompareSeries, type Metric } from "./CompareChart";
@@ -152,6 +154,8 @@ function EnvTable({ id }: { id: CityId }) {
               <th className="px-3 py-2 text-right font-medium">降水</th>
               <th className="px-3 py-2 text-right font-medium">雨日</th>
               <th className="px-3 py-2 text-right font-medium">日照</th>
+              <th className="px-3 py-2 text-right font-medium">≥30℃日</th>
+              <th className="px-3 py-2 text-right font-medium">≤0℃日</th>
               <th className="px-3 py-2 text-right font-medium">PM2.5</th>
             </tr>
           </thead>
@@ -164,6 +168,8 @@ function EnvTable({ id }: { id: CityId }) {
                 <td className="px-3 py-1.5 text-right text-muted">{e.precip.toFixed(0)} mm</td>
                 <td className="px-3 py-1.5 text-right text-muted">{e.rainDays.toFixed(1)} d</td>
                 <td className="px-3 py-1.5 text-right text-faint">{e.sun.toFixed(0)} h</td>
+                <td className="px-3 py-1.5 text-right text-muted">{e.hot30.toFixed(1)} d</td>
+                <td className="px-3 py-1.5 text-right text-muted">{e.frost.toFixed(1)} d</td>
                 <td className="px-3 py-1.5 text-right text-faint">{pm[i].toFixed(1)}</td>
               </tr>
             ))}
@@ -171,7 +177,7 @@ function EnvTable({ id }: { id: CityId }) {
         </table>
       </div>
       <p className="px-3 pb-3 pt-2 text-[10.5px] leading-relaxed text-faint">
-        降水与日照已按年平均,即「平均每年该月的总量」;PM2.5 单位 μg/m³,{PM25_PERIOD}。气温表为 30 年口径,两表口径不同不可直接混算。
+        降水与日照已按年平均,即「平均每年该月的总量」;≥30℃日 = 日最高温超过 30℃ 的年均天数,≤0℃日 = 日最低温低于 0℃ 的年均天数,与均值指标分开列示;PM2.5 单位 μg/m³,{PM25_PERIOD}。气温表为 30 年口径,两表口径不同不可直接混算。
       </p>
     </section>
   );
@@ -699,6 +705,14 @@ export function ClimateApp() {
                 宜居月数 = 月均温落在 15–25 ℃ 的月份数;避暑指数 = 6–8 月平均月均温(越低越凉);避寒指数 = 12、1、2 月平均月均温(越高越暖)。湿度两项 = 逐月相对湿度的年均与最大月减最小月,为 2023–2025 近 3 年口径,与 30 年气温指标不可混算。
               </p>
 
+              <div className="mt-4">
+                <TrendPanel id={city.id} wide />
+              </div>
+
+              <div className="mt-4">
+                <ExtremesPanel id={city.id} wide />
+              </div>
+
               <ComfortCalendar score={score} />
 
               <section className="mt-4 overflow-hidden rounded-xl border border-line bg-surface">
@@ -744,7 +758,7 @@ export function ClimateApp() {
               </section>
 
               <p className="mt-4 text-[10.5px] leading-relaxed text-faint">
-                数据:Open-Meteo 历史天气接口(ERA5 再分析)。气温为 1995–2024 年逐日值按自然月求平均;相对湿度、体感、降水等环境量为 2023–2025 近 3 年逐日聚合,两组口径不同不可直接混算。各地取市区代表点,海拔越高通常越凉。左侧「起始月」只改变折线图 x 轴的排列起点(跨年连续),下方表格与舒适度日历仍按自然月 1–12 排列。
+                数据:Open-Meteo 历史天气接口(ERA5 再分析)。气温为 1995–2024 年逐日值按自然月求平均;相对湿度、体感、降水等环境量为 2023–2025 近 3 年逐日聚合,两组口径不同不可直接混算。「变化与波动」另用 NASA POWER 再分析,「极端体感」用 NOAA GSOD 站点日值(1995–2024),均不参与评分。各地取市区代表点,海拔越高通常越凉。左侧「起始月」只改变折线图 x 轴的排列起点(跨年连续),下方表格与舒适度日历仍按自然月 1–12 排列。
               </p>
             </>
           ) : (
