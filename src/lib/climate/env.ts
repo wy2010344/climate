@@ -400,6 +400,21 @@ export const MONTHLY_ENV: Record<CityId, MonthlyEnv[]> = {
     { m: 11, feels: 16.1, hum: 71.6, precip: 35, rainDays: 7, heavyRain: 0, sun: 253, cloud: 54.1, rad: 14.1, wind: 5.7, gust: 28.2, windyDays: 1.7, hot30: 0, frost: 0 },
     { m: 12, feels: 12.9, hum: 71.7, precip: 7, rainDays: 1, heavyRain: 0, sun: 262, cloud: 53.7, rad: 13, wind: 6.5, gust: 33.2, windyDays: 6, hot30: 0, frost: 0 },
   ],
+  // 开远(近邻插值估算,待 ERA5 抓取替换)
+  kaiyuan: [
+    { m: 1, feels: 11.9, hum: 65.9, precip: 13, rainDays: 4.8, heavyRain: 0, sun: 279, cloud: 42.5, rad: 14.4, wind: 7.8, gust: 34.5, windyDays: 8.7, hot30: 2, frost: 0 },
+    { m: 2, feels: 15.3, hum: 58.9, precip: 10, rainDays: 1.8, heavyRain: 0, sun: 278, cloud: 38.1, rad: 17.7, wind: 9.8, gust: 44, windyDays: 21, hot30: 2, frost: 0 },
+    { m: 3, feels: 18.6, hum: 52.2, precip: 9, rainDays: 1.8, heavyRain: 0, sun: 329, cloud: 34.4, rad: 20.4, wind: 10.4, gust: 46.4, windyDays: 26, hot30: 4.7, frost: 0 },
+    { m: 4, feels: 23.5, hum: 45.5, precip: 11, rainDays: 1.8, heavyRain: 0, sun: 353, cloud: 33.2, rad: 23.7, wind: 11.3, gust: 49.5, windyDays: 26.3, hot30: 22.7, frost: 0 },
+    { m: 5, feels: 25.7, hum: 57.4, precip: 71, rainDays: 12, heavyRain: 0.3, sun: 344, cloud: 52.9, rad: 23.3, wind: 9.1, gust: 40, windyDays: 17.7, hot30: 21.3, frost: 0 },
+    { m: 6, feels: 27.4, hum: 69.3, precip: 161, rainDays: 18, heavyRain: 1.5, sun: 319, cloud: 81, rad: 21.8, wind: 7, gust: 33.4, windyDays: 5.7, hot30: 12.3, frost: 0 },
+    { m: 7, feels: 28, hum: 69.5, precip: 165, rainDays: 18, heavyRain: 1.2, sun: 339, cloud: 82.4, rad: 21.9, wind: 6, gust: 30.7, windyDays: 4, hot30: 18, frost: 0 },
+    { m: 8, feels: 27, hum: 74.5, precip: 145, rainDays: 19.5, heavyRain: 0.6, sun: 316, cloud: 79, rad: 19.6, wind: 4.7, gust: 26.5, windyDays: 2, hot30: 4, frost: 0 },
+    { m: 9, feels: 26.1, hum: 69.8, precip: 90, rainDays: 12.9, heavyRain: 0.6, sun: 320, cloud: 64.2, rad: 19.5, wind: 6, gust: 30.8, windyDays: 3.7, hot30: 8.7, frost: 0 },
+    { m: 10, feels: 22.6, hum: 68, precip: 36, rainDays: 6.9, heavyRain: 0.3, sun: 309, cloud: 55.9, rad: 17.1, wind: 5.7, gust: 28.1, windyDays: 1.3, hot30: 2.7, frost: 0 },
+    { m: 11, feels: 17.3, hum: 68.6, precip: 32, rainDays: 6.3, heavyRain: 0, sun: 263, cloud: 52.1, rad: 14.5, wind: 5.7, gust: 28.2, windyDays: 1.7, hot30: 2, frost: 0 },
+    { m: 12, feels: 14.1, hum: 68.7, precip: 6, rainDays: 0.9, heavyRain: 0, sun: 272, cloud: 51.7, rad: 13.4, wind: 6.5, gust: 33.2, windyDays: 6, hot30: 2, frost: 0 },
+  ],
   // 石屏
   shiping: [
     { m: 1, feels: 10.3, hum: 71.1, precip: 21, rainDays: 5.3, heavyRain: 0, sun: 256, cloud: 44.5, rad: 13.3, wind: 6.1, gust: 32.7, windyDays: 6.7, hot30: 0, frost: 0 },

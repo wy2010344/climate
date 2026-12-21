@@ -74,6 +74,7 @@ export const FACTS: Record<CityId, CityFacts> = {
   chengjiang: { rent: 20, hospitals: 0, airport: false, rail: false, seismic: 0, typhoon: false, geoHazard: false },
   tonghai: { rent: 14, hospitals: 0, airport: false, rail: true, seismic: 1, typhoon: false, geoHazard: false },
   jianshui: { rent: 14, hospitals: 0, airport: false, rail: true, seismic: 1, typhoon: false, geoHazard: false },
+  kaiyuan: { rent: 12, hospitals: 1, airport: false, rail: true, seismic: 2, typhoon: false, geoHazard: false },
   shiping: { rent: 11.5, hospitals: 0, airport: false, rail: false, seismic: 1, typhoon: false, geoHazard: false },
   mile: { rent: 14, hospitals: 0, airport: false, rail: true, seismic: 1, typhoon: false, geoHazard: false },
   luxi: { rent: 11.5, hospitals: 0, airport: false, rail: false, seismic: 0, typhoon: false, geoHazard: true },
@@ -175,6 +176,7 @@ export const URBAN: Record<CityId, CityScale> = {
   chengjiang: { pop: 13, area: 12 },
   tonghai: { pop: 19, area: 16 },
   jianshui: { pop: 26, area: 23 },
+  kaiyuan: { pop: 32, area: 20 },
   shiping: { pop: 13, area: 11 },
   mile: { pop: 31, area: 32 },
   luxi: { pop: 16, area: 13 },
@@ -369,6 +371,12 @@ export const ARCHIVES: Record<CityId, CityArchive> = {
     transport: "有玉蒙铁路建水站与高速;无民航机场。",
     cost: "低,房租约 10–18 元/㎡·月。",
     hazard: "海拔约 1310 m;地震带附近,夏季多雨。",
+  },
+  kaiyuan: {
+    medical: "开远市人民医院国家标准化代谢性疾病管理中心,为三级医院,医疗资源富集。",
+    transport: "昆河铁路与弥蒙高铁开远南站,近蒙自机场,通高铁。",
+    cost: "低,房租约 10–18 元/㎡·月。",
+    hazard: "海拔约 1050 m 河谷坝子,夏季偏热;红河断裂带附近,地震活动中等。",
   },
   shiping: {
     medical: "县医院为二级,重症多转建水或蒙自。",

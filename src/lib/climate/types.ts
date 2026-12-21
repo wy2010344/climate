@@ -73,6 +73,7 @@ export type CityId =
   | "xichou"
   | "maguan"
   | "hekou"
+  | "kaiyuan"
   | "yuanmou"
   | "sanya"
   | "dongfang"

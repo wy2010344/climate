@@ -223,6 +223,15 @@ export const CITIES: CityMeta[] = [
     note: "滇南文献名邦,海拔约 1310 m;冬季温暖、夏季不至于酷热,日照充足。",
   },
   {
+    id: "kaiyuan",
+    name: "开远",
+    region: "云南",
+    lat: 23.72,
+    lon: 103.26,
+    elevation: 1050,
+    note: "红河州县级市,海拔约 1050 m 的南盘江河谷坝子;夏长无冬、光照足,冬季温暖,但夏季偏热、降水偏少。",
+  },
+  {
     id: "shiping",
     name: "石屏",
     region: "云南",
